@@ -53,6 +53,17 @@ export class FisheyePixel {
           ray = normalize(vec3(d, -1.0));
           return true;
         }
+        bool srcOfF(vec2 p, out ivec2 s) {
+          float L = max(uInner.x, uInner.y);
+          vec2 q = ((p + 0.5) - uInner * 0.5) / (L * 0.5);
+          float r = length(q); float th = r * uFo;
+          if (th > 1.52) return false;
+          vec2 d = r > 1e-5 ? q / r * tan(th) : vec2(0.0);
+          vec2 uv = d / uTanHV;
+          if (abs(uv.x) > 1.0 || abs(uv.y) > 1.0) return false;
+          s = ivec2(clamp(floor((uv * 0.5 + 0.5) * uSrc), vec2(0.0), uSrc - 1.0));
+          return true;
+        }
         float lin(ivec2 s) { float d = texelFetch(tDepth, s, 0).r; float n = uNearFar.x, f = uNearFar.y; return n * f / (f - d * (f - n)); }
         vec3 nrm(ivec2 s) { return texelFetch(tNormal, s, 0).xyz * 2.0 - 1.0; }
         void main() {
@@ -61,7 +72,14 @@ export class FisheyePixel {
           if (!srcOf(p, s, ray)) { gl_FragColor = vec4(0.067, 0.055, 0.1, 1.0);
             #include <colorspace_fragment>
             return; }
-          vec3 col = texelFetch(tColor, s, 0).rgb;
+          // 每个输出格子取 4 个子采样点取平均（盒式超采样）：细窗框、木架边缘不再出现忽亮忽暗的碎点和锯齿
+          vec3 col = vec3(0.0); float nAcc = 0.0;
+          for (int k = 0; k < 4; k++) {
+            vec2 sub = vec2(k == 1 || k == 3 ? 0.25 : -0.25, k >= 2 ? 0.25 : -0.25);
+            ivec2 ss; vec3 rr2;
+            if (srcOfF(p + sub, ss)) { col += texelFetch(tColor, ss, 0).rgb; nAcc += 1.0; }
+          }
+          col = nAcc > 0.0 ? col / nAcc : texelFetch(tColor, s, 0).rgb;
           float d = lin(s); vec3 n = nrm(s); float m = texelFetch(tMask, s, 0).r;
           float ndv = max(abs(dot(n, ray)), 0.12);
           float depthEdge = 0.0, normalEdge = 0.0, hiEdge = 0.0;

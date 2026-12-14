@@ -3,6 +3,8 @@
 // 后墙从左到右：窗 + 画架、游戏架、电视柜；男孩和游戏机在房间中间，离床上的镜头三四米。
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
 import { PAL, FB, toon, glow, box, rbox, canvasTex, spherify, taper } from './kit.js';
+import { Cat } from './cat.js';
+import { buildToys } from './toys.js';
 
 export const ROOM = { W: 7.2, D: 5.6, H: 4.0 };
 const X0 = -ROOM.W / 2, X1 = ROOM.W / 2, Z0 = -ROOM.D / 2, Z1 = ROOM.D / 2, H = ROOM.H, T = 0.3;
@@ -14,7 +16,7 @@ const TVX = 1.95, TVZ = Z0 + 0.6;              // 电视柜（后墙）
 const CX = 0.75, CZ = -0.7, CR = 0.15;        // 游戏机（地上）
 export const LAYOUT = { bean: [1.75, 0.45], boyFace: [TVX, TVZ] };
 // 画架 v5：小一号，在左墙边书桌前、离床再远一点。画板上夹着一叠纸，最上面那张是 180×150 的谷歌小长方形广告（HTML 覆盖层）
-export const EASEL = { x: -2.7, z: -1.05, cy: 1.26, w: 1.3, h: 1.16, tilt: 0.1 };
+export const EASEL = { x: -2.45, z: -0.85, cy: 1.34, w: 1.08, h: 0.98, tilt: 0.1 };
 
 const hit = (obj, id, label) => { obj.userData.hit = { id, label }; return obj; };
 
@@ -157,27 +159,40 @@ export function buildRoom(scene, camHint) {
     click(eg, 'easel', '画架 · 画布就是广告位');
     add(eg);
     eg.g.updateMatrixWorld(true);
-    // 画板上用图钉、夹子固定着一叠纸：底下两张歪着露边，最上面那张正着——广告就印在这张纸上（HTML 盖在它的投影中间）
-    const SW = E.w - 0.1, SH = E.h - 0.12, SY = -0.02;
+    // 画板上用图钉和小夹子固定着一张白纸（底下还压着两张歪的）。白纸的大小每帧按镜头重新算，
+    // 让它在屏幕上正好比 180×150 的广告大一圈；广告是盖在这张纸中间的 HTML（见 main.js 的 placeAd）
     const paperTex = (lined, tint) => canvasTex(48, 42, g => {
       g.fillStyle = tint; g.fillRect(0, 0, 48, 42);
       if (lined) { g.fillStyle = '#e3d6b8'; for (let y = 6; y < 42; y += 5) g.fillRect(2, y, 44, 1); g.fillStyle = '#f0a8a8'; g.fillRect(6, 0, 1, 42); }
-      g.fillStyle = '#00000014'; g.fillRect(0, 41, 48, 1); g.fillRect(47, 0, 1, 42);
+      g.fillStyle = '#00000012'; g.fillRect(0, 41, 48, 1); g.fillRect(47, 0, 1, 42);
     });
-    const sheet = (w, h, x, y, z, rz, tex) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toon('#ffffff', { map: tex, unique: true })); m.position.set(x, y, z); m.rotation.z = rz; cv.add(m); return m; };
-    sheet(SW * 0.92, SH * 0.95, -0.07, SY - 0.06, 0.034, 0.13, paperTex(false, '#e9c9a0'));
-    sheet(SW * 0.95, SH * 0.96, 0.08, SY - 0.03, 0.038, -0.09, paperTex(true, '#fff0c8'));
-    { const top = sheet(SW, SH, 0, SY, 0.042, 0, paperTex(false, '#fbf8f1')); const gm = glow('#ffffff', '#6a6290', 0.55); gm.map = top.material.map; top.material = gm; }   // 夜里纸微微泛光，广告周围不至于一片黑
-    for (const [x, c] of [[-SW / 2 + 0.07, '#e04e5b'], [SW / 2 - 0.07, '#3fa39b']]) {
-      const pin = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), toon(c)); pin.scale.z = 0.7; pin.position.set(x, SY + SH / 2 - 0.06, 0.06); pin.castShadow = true; cv.add(pin);
-    }
-    const bclip = new THREE.Mesh(rbox(0.16, 0.08, 0.04, 0.012, 1), toon('#2a2933')); bclip.position.set(0, SY + SH / 2 - 0.005, 0.06); cv.add(bclip);
-    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.008, 4, 10, Math.PI), toon(PAL.chrome)); loop.position.set(0, SY + SH / 2 + 0.03, 0.07); loop.rotation.x = -0.5; cv.add(loop);
+    const pg = new THREE.Group(); pg.position.set(0, 0, 0.03); cv.add(pg);
+    const sheet = (x, y, z, rz, tex) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), toon('#ffffff', { map: tex, unique: true })); m.position.set(x, y, z); m.rotation.z = rz; pg.add(m); return m; };
+    const under1 = sheet(-0.03, -0.02, 0.004, 0.09, paperTex(false, '#e9c9a0'));
+    const under2 = sheet(0.04, -0.01, 0.008, -0.07, paperTex(true, '#fff0c8'));
+    const topS = sheet(0, 0, 0.012, 0, paperTex(false, "#fbf8f1"));
+    { const gm = glow('#ffffff', '#6a6290', 0.55); gm.map = topS.material.map; topS.material = gm; }   // 夜里纸微微泛光
+    const pins = [['#e04e5b', -1], ['#3fa39b', 1]].map(([c]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), toon(c)); m.scale.z = 0.7; m.castShadow = true; pg.add(m); return m; });
+    const bclip = new THREE.Mesh(rbox(0.12, 0.06, 0.035, 0.01, 1), toon('#2a2933')); pg.add(bclip);
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.007, 4, 10, Math.PI), toon(PAL.chrome)); loop.rotation.x = -0.5; pg.add(loop);
+    R.adPaper = {
+      group: pg, maxW: E.w - 0.04, maxH: E.h - 0.04,
+      // 按纸在画布上的宽高（米）摆好三张纸、图钉和夹子；顶边留一条放图钉和夹子
+      set(w, h) {
+        w = Math.min(w, this.maxW); h = Math.min(h, this.maxH);
+        topS.scale.set(w, h, 1); under1.scale.set(w * 0.97, h * 0.98, 1); under2.scale.set(w * 0.98, h * 0.97, 1);
+        const pinY = h / 2 - Math.min(0.045, h * 0.07);
+        pins[0].position.set(-w / 2 + 0.045, pinY, 0.03); pins[1].position.set(w / 2 - 0.045, pinY, 0.03);
+        bclip.position.set(0, h / 2 - 0.004, 0.03); loop.position.set(0, h / 2 + 0.024, 0.04);
+        this.w = w; this.h = h; pg.updateMatrixWorld(true);
+      },
+      // 纸上的点（以纸中心为原点，米）→ 世界坐标
+      at(x, y) { return pg.localToWorld(new THREE.Vector3(x, y, 0.015)); }
+    };
+    R.adPaper.set(E.w * 0.82, E.h * 0.8);
     eg.g.updateMatrixWorld(true);
-    // 广告投影用最上面那张纸（留出顶上图钉夹子那一条）
-    R.adQuad = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => cv.localToWorld(new THREE.Vector3(sx * (SW / 2 - 0.02), SY + (sy > 0 ? SH / 2 - 0.1 : -SH / 2 + 0.02), 0.045)));
     R.adNormal = new THREE.Vector3(0, 0, 1).transformDirection(cv.matrixWorld);
-    R.adCenter = cv.localToWorld(new THREE.Vector3(0, SY - 0.04, 0.045));
+    R.adCenter = R.adPaper.at(0, 0);
   }
 
   // ---------------- 电视柜 + 老电视
@@ -320,32 +335,10 @@ export function buildRoom(scene, camHint) {
   const cm = bed.rb(0.45, 0.03, 0.32, 0.01, '#ffd23f', -0.2, 0.78, 0.65); cm.rotation.y = 0.5;
   add(bed);
   // 猫：橘猫，蜷成一团睡在被子上，尾巴绕到前面，肚子一起一伏
-  const cat = new FB().at(BEDX + 0.3, 0.8, BEDZ - 1.0, -1.25);
-  const tabby = canvasTex(48, 24, g => {
-    g.fillStyle = '#f2a541'; g.fillRect(0, 0, 48, 24);
-    g.fillStyle = '#d8832c'; for (let x = 0; x < 48; x += 6) { g.fillRect(x, 0, 2, 15); g.fillRect(x + 1, 15, 1, 3); }
-    g.fillStyle = '#fbe3bd'; g.fillRect(0, 19, 48, 5);
-  });
-  const catM = toon('#ffffff', { map: tabby, unique: true }), catPlain = toon('#f2a541'), white = toon('#fbe9cf');
-  const cb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 12).rotateZ(Math.PI / 2), catM); cb.scale.set(1.25, 0.58, 0.95); cb.position.y = 0.16; cb.castShadow = true; cat.add(cb); // 球的两极朝头尾，花纹变成一圈圈横纹
-  const head = new THREE.Group(); head.position.set(0.3, 0.17, 0.17); head.rotation.set(0, 0.5, -0.15); cat.g.add(head);
-  const hm = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), catPlain); hm.scale.set(1, 0.86, 1.05); hm.castShadow = true; head.add(hm);
-  for (const dz of [-0.045, 0, 0.045]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.022), toon('#d8832c')); st.position.set(0.06, 0.12, dz); st.rotation.z = -0.5; head.add(st); }
-  const muz = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), white); muz.scale.set(0.7, 0.6, 1); muz.position.set(0.12, -0.03, 0); head.add(muz);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), toon('#e07a8a')); nose.position.set(0.17, -0.005, 0); head.add(nose);
-  for (const sz of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.11, 4), catPlain); e.position.set(0.0, 0.13, sz * 0.075); e.rotation.set(sz * 0.35, 0, -0.15); head.add(e);
-    const ei = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 4), toon('#f5b3b8')); ei.position.set(0.02, 0.12, sz * 0.075); ei.rotation.set(sz * 0.35, 0, -0.15); head.add(ei);
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.008, 0.045), toon('#2a2933')); eye.position.set(0.145, 0.03, sz * 0.055); eye.rotation.y = sz * 0.3; head.add(eye); // 闭着眼
-  }
-  for (const sz of [0.05, 0.13]) { const pw = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), white); pw.scale.set(1.3, 0.6, 1); pw.position.set(0.36, 0.03, sz + 0.12); cat.add(pw); }
-  const tail = new THREE.Group(); tail.position.set(-0.34, 0.06, 0); cat.g.add(tail);
-  const tc = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.06, 0, 0.18), new THREE.Vector3(0.1, 0, 0.32), new THREE.Vector3(0.38, 0, 0.34), new THREE.Vector3(0.55, 0.02, 0.28)]);
-  const tm = new THREE.Mesh(new THREE.TubeGeometry(tc, 20, 0.05, 8), catPlain); tm.castShadow = true; tail.add(tm);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), toon('#d8832c')); tip.position.set(0.55, 0.02, 0.28); tail.add(tip);
-  R.anim.push(t => { tail.rotation.y = Math.sin(t * 1.1) * 0.08; tip.position.y = 0.02 + Math.max(0, Math.sin(t * 2.2)) * 0.03; head.rotation.z = -0.15 + Math.sin(t * 0.8) * 0.02; cb.scale.y = 0.58 + Math.sin(t * 1.6) * 0.025; });
-  click(cat, 'cat', '猫 · 在睡觉，别吵它');
-  add(cat); R.cat = cat;
+  buildToys(scene, R, click);
+  const catObj = new Cat(); catObj.baseYaw = -1.25; catObj.root.position.set(BEDX + 0.3, 0.78, BEDZ - 0.95); catObj.root.rotation.y = -1.25;
+  const cat = { g: catObj.root }; click(cat, 'cat', '猫 · 在睡觉，逗逗它？');
+  scene.add(catObj.root); R.cat = cat; R.catObj = catObj;
 
   // ---------------- 床头柜（床头右边）+ 熔岩灯、闹钟
   const ns = new FB().at(BEDX + 1.35, 0, Z1 - 0.36, Math.PI);
@@ -406,6 +399,7 @@ export function buildRoom(scene, camHint) {
   gt.b(0.36, 0.2, 0.012, PAL.white, -0.02, 0.3, 0.056, false).rotation.z = 0.18;
   const neck = gt.rb(0.08, 1.0, 0.06, 0.02, PAL.woodLight, -0.15, 0.7, 0.02); neck.rotation.z = 0.18;
   gt.rb(0.14, 0.2, 0.07, 0.03, PAL.woodDark, -0.33, 1.66, 0.02).rotation.z = 0.18;
+  click(gt, 'inst:guitar', '电吉他 · 点一下来个和弦');
   add(gt);
   const brandP = canvasTex(64, 80, (g) => {
     g.fillStyle = '#ffd23f'; g.fillRect(0, 0, 64, 80);

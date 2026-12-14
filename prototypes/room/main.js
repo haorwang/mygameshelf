@@ -109,8 +109,10 @@ cv.addEventListener('click', e => {
   const id = o.userData.hit.id;
   if (id === 'shelf' || id === 'console' || id === 'tv') { if (inserted >= 0 && id !== 'shelf') goTv(); else openShelf(); }
   else if (id.startsWith('poster:')) { const i = GAMES.findIndex(g => g.id === id.slice(7)); openShelf(); setTimeout(() => chooseCart(i), 900); }
-  else if (id === 'cat') { meow(); R.cat.g.position.y = 0.9; setTimeout(() => R.cat.g.position.y = 0.8, 180); }
-  else if (id === 'easel') toast('这块画布就是广告位：真广告会贴在画布上');
+  else if (id === 'cat') { const snd = R.catObj.poke(); catSound(snd); }
+  else if (id === 'car') { R.toys.car.go(); vroom(); }
+  else if (id && id.startsWith('inst:')) { const k = id.slice(5); R.toys.hit(k); playInst(k); }
+  else if (id === 'easel') toast('画架上夹着的那张纸就是广告位');
   else if (id === 'boy') boy.wave = 2;
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') back(); });
@@ -192,29 +194,61 @@ function drawTv(t, dt) {
 
 // ---------------- 广告位：钉在画架上的一叠纸。谷歌广告不能缩放，所以用固定 180×150 的「小长方形」，外面一圈是纸边、图钉和夹子。
 // 画架在屏幕上投影够大、并且大致朝着镜头时，纸就贴在画布中间（纸可以比画板宽一点，像真的夹在上面）；否则停靠到角落
-const AW = 180, AH = 150, ad = $('ad'), toCam = new THREE.Vector3();
+const AW = 180, AH = 150, MS = 7, MT = 20, ad = $('ad'), toCam = new THREE.Vector3();
+const PAPER0 = [R.adPaper.w, R.adPaper.h];
 function placeAd() {
   let at = null;
+  const AP = R.adPaper;
   if (state === 'room') {
-    const q = R.adQuad.map(v => P.project(v, new THREE.Vector3()));
     toCam.copy(cam.position).sub(R.adCenter).normalize();
-    if (q.every(p => p.z < 1.35) && R.adNormal.dot(toCam) > 0.75) {
-      const x0 = Math.max(q[0].x, q[3].x), x1 = Math.min(q[1].x, q[2].x), y0 = Math.max(q[0].y, q[1].y), y1 = Math.min(q[2].y, q[3].y);
-      const c = P.project(R.adCenter, new THREE.Vector3()), l = Math.round(c.x - AW / 2), t = Math.round(c.y - AH / 2);
-      // 纸的投影要比广告大一圈（四周留纸边）才贴上去
-      if (l >= x0 + 4 && l + AW <= x1 - 4 && t >= y0 && t + AH <= y1 - 2 && l > 4 && t > 56 && l + AW < innerWidth - 4 && t + AH < innerHeight - 60) at = { l, t };
+    if (R.adNormal.dot(toCam) > 0.75) {
+      // 先量一下纸上 1 米在屏幕上有多少像素，再把纸调到「广告 + 四周一圈纸边（顶上宽一点放图钉夹子）」
+      const pc = P.project(AP.at(0, 0), new THREE.Vector3());
+      const px = P.project(AP.at(0.1, 0), new THREE.Vector3()), py = P.project(AP.at(0, 0.1), new THREE.Vector3());
+      const kx = Math.hypot(px.x - pc.x, px.y - pc.y) * 10, ky = Math.hypot(py.x - pc.x, py.y - pc.y) * 10;
+      const wantW = (AW + MS * 2) / kx, wantH = (AH + MS + MT) / ky;
+      if (pc.z < 1.35 && wantW <= AP.maxW && wantH <= AP.maxH) {
+        if (Math.abs(AP.w - wantW) > 0.002 || Math.abs(AP.h - wantH) > 0.002) AP.set(wantW, wantH);
+        const c = P.project(AP.at(0, -(MT - MS) / 2 / ky), new THREE.Vector3());
+        const l = Math.round(c.x - AW / 2), t = Math.round(c.y - AH / 2);
+        if (l > 4 && t > 56 && l + AW < innerWidth - 4 && t + AH < innerHeight - 60) at = { l, t };
+      }
     }
   }
+  if (!at && (AP.w !== PAPER0[0] || AP.h !== PAPER0[1])) AP.set(PAPER0[0], PAPER0[1]);
   if (at) { ad.className = 'canvas'; ad.style.cssText = `left:${at.l}px;top:${at.t}px`; }
   else { ad.className = 'dock'; ad.style.cssText = ''; }
 }
-window.__adDbg = () => ({ q: R.adQuad.map(v => P.project(v, new THREE.Vector3())), c: P.project(R.adCenter, new THREE.Vector3()), cls: ad.className });
 
 // ---------------- 声音（WebAudio 小音效）
 let AC = null; function audio() { try { AC = AC || new AudioContext(); } catch (e) {} }
 function beep(f, d, type = 'square', v = 0.05) { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + d); }
 function click8() { beep(180, 0.06, 'square', 0.08); setTimeout(() => beep(880, 0.08), 80); setTimeout(() => beep(1320, 0.2), 160); }
 function meow() { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(700, AC.currentTime); o.frequency.linearRampToValueAtTime(1100, AC.currentTime + 0.15); o.frequency.linearRampToValueAtTime(600, AC.currentTime + 0.4); g.gain.value = 0.06; g.gain.linearRampToValueAtTime(0.0001, AC.currentTime + 0.45); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.5); }
+function catSound(k) {
+  if (!AC) return; const now = AC.currentTime;
+  if (k === 'hiss') {   // 哈气：一段滤过的白噪声
+    const n = AC.createBuffer(1, AC.sampleRate * 0.6, AC.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = n; f.type = 'highpass'; f.frequency.value = 2500; g.gain.value = 0.12; src.connect(f).connect(g).connect(AC.destination); src.start(); return;
+  }
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle';
+  if (k === 'mrrp') { o.frequency.setValueAtTime(420, now); o.frequency.linearRampToValueAtTime(620, now + 0.12); g.gain.setValueAtTime(0.05, now); g.gain.linearRampToValueAtTime(0.0001, now + 0.2); o.start(); o.stop(now + 0.22); }
+  else { o.frequency.setValueAtTime(700, now); o.frequency.linearRampToValueAtTime(1100, now + 0.15); o.frequency.linearRampToValueAtTime(600, now + 0.45); g.gain.setValueAtTime(0.06, now); g.gain.linearRampToValueAtTime(0.0001, now + 0.5); o.start(); o.stop(now + 0.52); }
+  o.connect(g).connect(AC.destination);
+}
+// 玩具和乐器的小音效（全是现场合成的，不用音频文件）
+function tone(f, at, d, type = 'square', v = 0.05) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(0.0001, at + d); o.connect(g).connect(AC.destination); o.start(at); o.stop(at + d + 0.02); }
+function noise(at, d, ftype, freq, v) { const n = AC.createBuffer(1, Math.ceil(AC.sampleRate * d), AC.sampleRate), x = n.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 3); const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = n; f.type = ftype; f.frequency.value = freq; g.gain.value = v; s.connect(f).connect(g).connect(AC.destination); s.start(at); }
+function playInst(k) {
+  if (!AC) return; const n = AC.currentTime;
+  if (k === 'keys') [523, 659, 784, 1047, 1319, 1047, 784].forEach((f, i) => tone(f, n + i * 0.11, 0.16, 'square', 0.035));
+  if (k === 'drum') { for (let i = 0; i < 7; i++) noise(n + i * 0.07, 0.12, 'bandpass', 1800, 0.5); tone(90, n + 0.52, 0.3, 'sine', 0.25); noise(n + 0.52, 0.25, 'bandpass', 1500, 0.7); }
+  if (k === 'uke') [392, 262, 330, 440].forEach((f, i) => { tone(f, n + i * 0.035, 0.9, 'triangle', 0.06); tone(f * 2, n + i * 0.035, 0.4, 'sine', 0.015); });
+  if (k === 'tamb') for (let i = 0; i < 4; i++) noise(n + i * 0.12, 0.18, 'highpass', 6000, 0.35);
+  if (k === 'guitar') { const ws = AC.createWaveShaper(), c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 6); } ws.curve = c; const g = AC.createGain(); g.gain.setValueAtTime(0.06, n); g.gain.exponentialRampToValueAtTime(0.0001, n + 1.3); ws.connect(g).connect(AC.destination); for (const f of [82.4, 123.5, 164.8]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(ws); o.start(n); o.stop(n + 1.35); } }
+}
+function vroom() { if (!AC) return; const n = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.setValueAtTime(110, n); o.frequency.exponentialRampToValueAtTime(420, n + 0.5); g.gain.setValueAtTime(0.03, n); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.6); o.connect(g).connect(AC.destination); o.start(); o.stop(n + 0.62); }
+function bonk() { if (!AC) return; const n = AC.currentTime; tone(220, n, 0.12, 'triangle', 0.08); tone(150, n + 0.05, 0.15, 'triangle', 0.06); }
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), 1600); }
 
 // ---------------- UI
@@ -252,7 +286,7 @@ function frame(now) {
   }
   if (state === 'shelf') carts.forEach((c, i) => { if (!c.userData.anim) { const lift = hover === c ? 0.12 : 0; c.position.y += ((shelfFan(i).y + lift + Math.sin(t * 2 + i) * 0.02) - c.position.y) * 0.2; } });
   for (const f of R.anim) f(t, dt);
-  boy.update(t, dt, cam);
+  boy.update(t, dt, cam); R.catObj.update(t, dt, cam); R.toys.car.update(t, dt, bonk); R.toys.update(t, dt);
   drawTv(t, dt);
   R.bulbs.forEach((b, i) => b.material.emissiveIntensity = PRE[tod].glow * (1.6 + Math.sin(t * 3 + i) * 0.6));
   if (mouse && !tw && state !== 'insert') setHover(pick(mouse[0], mouse[1])); else if (tw) setHover(null);
