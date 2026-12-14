@@ -1,0 +1,252 @@
+// 主循环：灯光、机位、点击、卡带动画、电视画面、广告位。
+import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
+import { FisheyePixel } from './pipeline.js';
+import { buildRoom, makeCart, ROOM } from './room.js';
+import { glows } from './kit.js';
+import { Boy } from './boy.js';
+
+const $ = id => document.getElementById(id);
+const cv = $('c');
+const P = new FisheyePixel(cv);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#1d1a2f');
+const R = buildRoom(scene);
+const cam = P.camera;
+
+// ---------------- 灯光（卡通 GTA 的三套时段，补了室内灯）
+const sun = new THREE.DirectionalLight('#fff0d6', 2.2); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 60 }); sun.shadow.bias = -0.0008;
+scene.add(sun, sun.target);
+const fill = new THREE.HemisphereLight('#8f6ff0', '#8a6a9a', 1.4); scene.add(fill);
+const ceil = new THREE.PointLight('#ffe2b0', 0, 14, 1.2); ceil.position.set(0.6, 3.25, -0.4); ceil.castShadow = true; ceil.shadow.mapSize.set(1024, 1024); scene.add(ceil);
+const desk = new THREE.PointLight('#ffd08a', 0, 5, 1.5); desk.position.set(-3.7, 1.6, -3.2); scene.add(desk);
+const tvL = new THREE.PointLight('#7fd0ff', 0, 6, 1.4); tvL.position.set(1.5, 1.3, -2.2); scene.add(tvL);
+const PRE = {
+  day: { sun: '#fff0d6', si: 2.6, from: [0.25, 0.75, -1], sky: '#b49cff', gnd: '#c8a8c8', fi: 2.1, ceil: 11, desk: 0, glow: 0, grade: [1.04, 1.02, 1], skyTop: '#6cc4e8', skyBot: '#cdeef2', sunC: '#fff3c2', sunY: 12, stars: 0 },
+  sunset: { sun: '#ffab6b', si: 3.0, from: [0.6, 0.35, -1], sky: '#c07ab8', gnd: '#7a5a8a', fi: 1.4, ceil: 8, desk: 10, glow: 0.45, grade: [1.08, 0.95, 0.93], skyTop: '#5d6fb8', skyBot: '#ffb36b', sunC: '#ffd27a', sunY: 3, stars: 0 },
+  night: { sun: '#9fb2ff', si: 0.7, from: [-0.3, 0.8, -1], sky: '#5a5ea8', gnd: '#2c2850', fi: 1.1, ceil: 0, desk: 14, glow: 1, grade: [0.92, 0.96, 1.12], skyTop: '#0e1630', skyBot: '#27406a', sunC: '#f4f1e0', sunY: 14, stars: 1 }
+};
+let tod = 'day';
+function setTime(k) {
+  tod = k; const p = PRE[k];
+  sun.color.set(p.sun); sun.intensity = p.si;
+  const d = new THREE.Vector3(...p.from).normalize(); sun.position.copy(d.multiplyScalar(25)); sun.target.position.set(0, 0, 0);
+  fill.color.set(p.sky); fill.groundColor.set(p.gnd); fill.intensity = p.fi;
+  desk.intensity = p.desk; ceil.intensity = p.ceil;
+  for (const g of glows) g.m.emissiveIntensity = p.glow * g.s;
+  const c = R.sky.userData.canvas, g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, p.skyTop); gr.addColorStop(1, p.skyBot); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); R.sky.needsUpdate = true;
+  R.sun.material.color.set(p.sunC); R.sun.position.y = p.sunY; R.stars.visible = !!p.stars;
+  grade.set(...p.grade);
+  document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === k));
+}
+const grade = new THREE.Vector3(1, 1, 1);
+
+// ---------------- 男孩
+const boy = new Boy(); boy.root.scale.setScalar(0.85); boy.root.position.set(1.6, 0.5, 0.25); boy.root.rotation.y = Math.PI; scene.add(boy.root);
+boy.root.traverse(o => { if (o.isMesh) o.userData.hitParent = boy.root; });
+boy.root.userData.hit = { id: 'boy', label: '他在等你挑一盘游戏' }; R.clickables.push(boy.root);
+
+// ---------------- 卡带
+const brandName = (window.BRAND && BRAND.get().enFull) || '';
+const carts = GAMES.map((g, i) => {
+  const c = makeCart(g, brandName); c.position.copy(R.cartHome(i)); c.userData.g = g; c.userData.i = i;
+  c.userData.hit = { id: 'cart:' + i, label: g.name }; scene.add(c); return c;
+});
+
+// ---------------- 机位
+const V = {
+  corner: { pos: [4.15, 3.75, 3.45], look: [-1.0, 0.7, -2.0], fo: 74, name: '门口一角' },
+  floor: { pos: [-0.9, 0.5, 2.3], look: [2.2, 1.1, -2.6], fo: 74, name: '趴在地上' },
+  top: { pos: [0.6, 3.75, -0.5], look: [0.6, 0, -0.5], fo: 84, up: [0, 0, -1], name: '天花板往下' },
+  bed: { pos: [-3.0, 2.2, 1.9], look: [2.0, 0.9, -2.4], fo: 70, name: '躺在床上' },
+  shelf: { pos: [2.2, 1.95, -0.75], look: [3.45, 1.45, -3.2], fo: 64 },
+  tv: { pos: [3.3, 2.1, 0.9], look: [1.35, 1.05, -3.0], fo: 58 }
+};
+let view = 'corner', state = 'room';
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camUp = new THREE.Vector3(0, 1, 0);
+let tw = null;
+function goView(k, dur = 1.1) {
+  const v = V[k];
+  tw = { t: 0, dur, p0: camPos.clone(), l0: camLook.clone(), u0: camUp.clone(), f0: P.fo, p1: new THREE.Vector3(...v.pos), l1: new THREE.Vector3(...v.look), u1: new THREE.Vector3(...(v.up || [0, 1, 0])), f1: THREE.MathUtils.degToRad(v.fo) };
+  if (V[k].name) { view = k; document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === k)); }
+}
+function snapView(k) { const v = V[k]; camPos.set(...v.pos); camLook.set(...v.look); camUp.set(...(v.up || [0, 1, 0])); P.setFisheye(THREE.MathUtils.degToRad(v.fo)); view = k; }
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
+// ---------------- 交互
+const ray = new THREE.Raycaster(), dir = new THREE.Vector3();
+let hover = null, mouse = null, sel = -1, inserted = -1;
+function pick(x, y) {
+  P.rayDir(x, y, dir); ray.set(cam.position, dir);
+  const list = state === 'shelf' ? carts : R.clickables;
+  const hits = ray.intersectObjects(list, true);
+  for (const h of hits) { let o = h.object; while (o && !o.userData.hit) o = o.userData.hitParent || o.parent; if (o) return o; }
+  return null;
+}
+function setHover(o) {
+  if (hover === o) return;
+  if (hover) hover.traverse(m => m.layers.disable(1));
+  hover = o; if (o) o.traverse(m => m.layers.enable(1));
+  cv.style.cursor = o ? 'pointer' : 'default';
+  const tag = $('tag'); if (o) { tag.textContent = o.userData.hit.label; tag.style.opacity = 1; } else tag.style.opacity = 0;
+  if (o === boy.root) boy.wave = 1.6;
+}
+cv.addEventListener('pointermove', e => { mouse = [e.clientX, e.clientY]; const tag = $('tag'); tag.style.left = e.clientX + 'px'; tag.style.top = e.clientY + 'px'; });
+cv.addEventListener('pointerleave', () => { mouse = null; setHover(null); });
+cv.addEventListener('click', e => {
+  const o = pick(e.clientX, e.clientY); audio();
+  if (state === 'shelf') { if (o) chooseCart(o.userData.i); else closeShelf(); return; }
+  if (!o) return;
+  const id = o.userData.hit.id;
+  if (id === 'shelf' || id === 'console' || id === 'tv') { if (inserted >= 0 && id !== 'shelf') goTv(); else openShelf(); }
+  else if (id.startsWith('poster:')) { const i = GAMES.findIndex(g => g.id === id.slice(7)); openShelf(); setTimeout(() => chooseCart(i), 900); }
+  else if (id === 'cat') { meow(); R.cat.g.position.y = 0.95; setTimeout(() => R.cat.g.position.y = 0.85, 180); }
+  else if (id === 'boy') boy.wave = 2;
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') back(); });
+
+let returnView = 'corner';
+function openShelf() {
+  if (state === 'tv') eject();
+  returnView = view; state = 'shelf'; setHover(null); goView('shelf');
+  carts.forEach((c, i) => { if (i === inserted) return; c.userData.anim = { t: -i * 0.07, from: c.position.clone(), to: shelfFan(i), rotFrom: c.rotation.y, rotTo: shelfRot(i), sFrom: c.scale.x, sTo: 1.8 }; });
+  $('hint').textContent = '挑一盘卡带插进游戏机'; showBack(true);
+}
+const _fan = { C: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3() };
+function fanBasis() {
+  const v = V.shelf, p = new THREE.Vector3(...v.pos), d = new THREE.Vector3(...v.look).sub(p).normalize();
+  _fan.r.crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(); _fan.u.crossVectors(_fan.r, d).normalize();
+  _fan.C.copy(p).addScaledVector(d, 1.7); _fan.p = p;
+}
+function shelfFan(i) { fanBasis(); const o = i - 2; return _fan.C.clone().addScaledVector(_fan.r, o * 0.62).addScaledVector(_fan.u, -0.12 - Math.abs(o) * 0.05); }
+function shelfRot(i) { const q = shelfFan(i); return Math.atan2(_fan.p.x - q.x, _fan.p.z - q.z); }
+function closeShelf() {
+  state = 'room'; goView(returnView); showBack(false);
+  carts.forEach((c, i) => { if (i === inserted) return; c.userData.anim = { t: 0, from: c.position.clone(), to: R.cartHome(i), rotFrom: c.rotation.y, rotTo: 0, sFrom: c.scale.x, sTo: 1 }; });
+  $('hint').textContent = hintText();
+}
+function chooseCart(i) {
+  if (inserted >= 0) eject(true);
+  const c = carts[i]; sel = i; state = 'insert'; setHover(null);
+  carts.forEach((k, j) => { if (j !== i) k.userData.anim = { t: 0.1 + j * 0.05, from: k.position.clone(), to: R.cartHome(j), rotFrom: k.rotation.y, rotTo: 0, sFrom: k.scale.x, sTo: 1 }; });
+  const above = R.slot.clone().add(new THREE.Vector3(0, 0.55, 0));
+  c.userData.anim = { t: 0, from: c.position.clone(), to: above, rotFrom: c.rotation.y, rotTo: 0, sFrom: c.scale.x, sTo: 1, arc: 1.2, dur: 0.9, done: () => {
+    c.userData.anim = { t: 0, from: above, to: R.slot.clone().add(new THREE.Vector3(0, 0.12, 0)), rotFrom: 0, rotTo: 0, dur: 0.35, done: () => { inserted = i; click8(); tvOn(i); } };
+  } };
+  goView('tv', 1.4); showBack(true); $('hint').textContent = '';
+}
+function eject(silent) {
+  if (inserted < 0) return; const i = inserted, c = carts[i]; inserted = -1; tvState = { mode: 'idle', t: 0 }; boy.mode = 'idle';
+  c.userData.anim = { t: 0, from: c.position.clone(), to: R.cartHome(i), rotFrom: 0, rotTo: 0, arc: 1, dur: 0.8 };
+  $('card').classList.remove('on');
+}
+function goTv() { state = 'tv'; goView('tv'); showBack(true); if (inserted >= 0) $('card').classList.add('on'); }
+function back() { if (state === 'shelf') closeShelf(); else if (state === 'tv' || state === 'insert') { state = 'room'; goView(returnView === 'shelf' ? 'corner' : returnView); $('card').classList.remove('on'); showBack(false); $('hint').textContent = hintText(); } }
+function showBack(v) { $('back').style.display = v ? 'block' : 'none'; }
+function hintText() { return inserted >= 0 ? '点电视回去接着玩，点游戏架换一盘' : '点右边的游戏架，挑一盘游戏'; }
+
+// ---------------- 电视画面
+let tvState = { mode: 'idle', t: 0 };
+function tvOn(i) {
+  tvState = { mode: 'boot', t: 0, i }; boy.mode = 'play'; state = 'tv';
+  const g = GAMES[i];
+  $('card').innerHTML = `<b>${g.name}</b><span>${g.tag}</span><div class=ch>${[g.status, g.genre, ...g.plat].map(s => `<i>${s}</i>`).join('')}</div>
+    <div class=row><button class=go style="background:${g.accent};color:${g.accInk || '#1d1a2f'}">开始玩 ▶</button><button class=sw>换一盘</button></div>`;
+  $('card').querySelector('.go').onclick = () => toast(`原型：这里会全屏进入「${g.name}」`);
+  $('card').querySelector('.sw').onclick = () => { returnView = 'corner'; openShelf(); };
+  setTimeout(() => $('card').classList.add('on'), 500);
+}
+const tvc = R.tvTex.userData.canvas, tg = tvc.getContext('2d'), simC = document.createElement('canvas'); simC.width = 160; simC.height = 120;
+function drawTv(t, dt) {
+  tvState.t += dt; tg.imageSmoothingEnabled = false;
+  if (tvState.mode === 'idle') {
+    tg.fillStyle = '#1f2f6a'; tg.fillRect(0, 0, 160, 120);
+    if (window.brandLogo) tg.drawImage(brandLogo(48, { res: 24 }), 56, 22, 48, 48);
+    tg.fillStyle = '#fff'; tg.font = 'bold 12px sans-serif'; tg.textAlign = 'center';
+    if ((t * 2 | 0) % 2) tg.fillText('请插入卡带', 80, 92);
+    tg.font = '8px monospace'; tg.fillText('INSERT CARTRIDGE', 80, 106);
+  } else {
+    const i = tvState.i; drawSim(simC, GAMES[i].id, t, 1);
+    tg.drawImage(simC, 0, 0, 160, 120);
+    if (tvState.mode === 'boot') {
+      const k = Math.min(1, tvState.t / 0.5); tg.fillStyle = '#000'; const h = 60 * (1 - k);
+      tg.fillRect(0, 0, 160, h); tg.fillRect(0, 120 - h, 160, h); tg.fillStyle = '#fff'; if (k < 1) tg.fillRect(0, 59 - 1, 160, 3);
+      if (tvState.t > 0.5) tvState.mode = 'on';
+    }
+    tg.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 0; y < 120; y += 3) tg.fillRect(0, y, 160, 1);
+  }
+  R.tvTex.needsUpdate = true;
+  const on = tvState.mode !== 'idle';
+  tvL.color.set(on ? GAMES[tvState.i].bg : '#3f6fff'); tvL.intensity = (tod === 'day' ? 2 : 9) * (on ? 1.3 : 0.7);
+}
+
+// ---------------- 广告位：盖在窗外广告牌上的 HTML（真广告不能画进 3D，只能这样叠）
+const ad = $('ad'), tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+function placeAd() {
+  const [wa, wb] = R.winRect; const qa = P.project(new THREE.Vector3(...wa), new THREE.Vector3()), qb = P.project(new THREE.Vector3(...wb), new THREE.Vector3());
+  let best = null;
+  for (const [a, b] of R.billboards) {
+    const pa = P.project(new THREE.Vector3(...a), tmpA), pb = P.project(new THREE.Vector3(...b), tmpB);
+    if (pa.z > 1.45 || pb.z > 1.45) continue;
+    // 广告牌框 ∩ 窗洞框
+    const x0 = Math.max(Math.min(pa.x, pb.x), Math.min(qa.x, qb.x)), x1 = Math.min(Math.max(pa.x, pb.x), Math.max(qa.x, qb.x));
+    const y0 = Math.max(Math.min(pa.y, pb.y), Math.min(qa.y, qb.y)), y1 = Math.min(Math.max(pa.y, pb.y), Math.max(qa.y, qb.y));
+    const area = (x1 - x0) * (y1 - y0);
+    if (x1 - x0 > 70 && y1 - y0 > 60 && (!best || area > best.area)) best = { x0, y0, x1, y1, area };
+  }
+  if (best && state === 'room' && view !== 'top') { ad.className = 'inwin'; ad.style.cssText = `left:${best.x0}px;top:${best.y0}px;width:${best.x1 - best.x0}px;height:${best.y1 - best.y0}px`; }
+  else { ad.className = 'dock'; ad.style.cssText = ''; }
+}
+
+// ---------------- 声音（WebAudio 小音效）
+let AC = null; function audio() { try { AC = AC || new AudioContext(); } catch (e) {} }
+function beep(f, d, type = 'square', v = 0.05) { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + d); }
+function click8() { beep(180, 0.06, 'square', 0.08); setTimeout(() => beep(880, 0.08), 80); setTimeout(() => beep(1320, 0.2), 160); }
+function meow() { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(700, AC.currentTime); o.frequency.linearRampToValueAtTime(1100, AC.currentTime + 0.15); o.frequency.linearRampToValueAtTime(600, AC.currentTime + 0.4); g.gain.value = 0.06; g.gain.linearRampToValueAtTime(0.0001, AC.currentTime + 0.45); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.5); }
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), 1600); }
+
+// ---------------- UI
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (state !== 'room') back(); goView(b.dataset.v); returnView = b.dataset.v; });
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => setTime(b.dataset.t));
+$('fish').oninput = e => { const v = +e.target.value; V[view].fo = v; P.setFisheye(THREE.MathUtils.degToRad(v)); };
+$('back').onclick = back;
+if (window.BRAND) { const b = BRAND.get(); const l = brandLogo(64, { res: 24 }); l.className = 'lg'; $('brand').prepend(l); $('bn').textContent = b.full; }
+$('hint').textContent = hintText();
+
+// ---------------- 主循环
+function resize() { P.resize(innerWidth, innerHeight); }
+addEventListener('resize', resize); resize();
+const q = new URLSearchParams(location.search);
+snapView(q.get('v') || 'corner'); setTime(q.get('t') || 'day');
+document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === view));
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+  if (tw) {
+    tw.t += dt; const k = ease(Math.min(1, tw.t / tw.dur));
+    camPos.lerpVectors(tw.p0, tw.p1, k); camLook.lerpVectors(tw.l0, tw.l1, k); camUp.lerpVectors(tw.u0, tw.u1, k).normalize();
+    P.setFisheye(tw.f0 + (tw.f1 - tw.f0) * k); if (tw.t >= tw.dur) tw = null;
+  }
+  // 手持感：镜头轻微漂
+  cam.position.copy(camPos).add(new THREE.Vector3(Math.sin(t * 0.5) * 0.03, Math.sin(t * 0.7) * 0.02, 0));
+  cam.up.copy(camUp); cam.lookAt(camLook); cam.updateMatrixWorld();
+  for (const c of carts) {
+    const a = c.userData.anim; if (!a) continue;
+    a.t += dt; const dur = a.dur || 0.6; if (a.t < 0) continue; const k = ease(Math.min(1, a.t / dur));
+    c.position.lerpVectors(a.from, a.to, k); if (a.arc) c.position.y += Math.sin(k * Math.PI) * a.arc;
+    c.rotation.y = a.rotFrom + (a.rotTo - a.rotFrom) * k;
+    if (a.sTo !== undefined) c.scale.setScalar(a.sFrom + (a.sTo - a.sFrom) * k);
+    if (a.t >= dur) { c.userData.anim = null; a.done && a.done(); }
+  }
+  if (state === 'shelf') carts.forEach((c, i) => { if (!c.userData.anim) { const lift = hover === c ? 0.12 : 0; c.position.y += ((shelfFan(i).y + lift + Math.sin(t * 2 + i) * 0.02) - c.position.y) * 0.2; } });
+  for (const f of R.anim) f(t, dt, { fan: 3 });
+  boy.update(t, dt, cam);
+  drawTv(t, dt);
+  R.bulbs.forEach((b, i) => b.material.emissiveIntensity = PRE[tod].glow * (1.6 + Math.sin(t * 3 + i) * 0.6));
+  if (mouse && !tw && state !== 'insert') setHover(pick(mouse[0], mouse[1])); else if (tw) setHover(null);
+  placeAd();
+  P.render(scene, grade, hover);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__room = { goView, setTime, openShelf, chooseCart, P, state: () => state };
