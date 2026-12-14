@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>男孩卧室 · 鱼眼首页草稿</title>
-<meta name="claude:search" content="游戏网站首页草稿：一间塞满东西的青春期男孩卧室，像素风 3D，透过鱼眼镜头看。男孩坐在懒人沙发上，点游戏架卡带飞出来，挑一盘插进老式插卡游戏机，电视亮起放游戏画面。有四个鱼眼机位、白天傍晚夜晚三个时段，窗外广告牌是预留的广告位。">
+<meta name="claude:search" content="游戏网站首页草稿：一间塞满东西的青春期男孩卧室，像素风 3D，透过鱼眼镜头看。男孩坐在懒人沙发上，点游戏架卡带飞出来，挑一盘插进老式插卡游戏机，电视亮起放游戏画面。有四个鱼眼机位、白天傍晚夜晚三个时段，房间里的画架画布是预留的广告位，画布正对躺在床上的镜头。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
@@ -27,9 +27,10 @@ body{font:400 14px/1.5 "Noto Sans SC",system-ui,sans-serif;color:#fff;user-selec
 #card .ch{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}#card .ch i{font-style:normal;font-size:11px;padding:1px 8px;border-radius:99px;background:#f0eee8}
 #card .row{display:flex;gap:8px}#card button{all:unset;cursor:pointer;padding:8px 14px;border-radius:10px;font-weight:900;border:3px solid #1d1a2f}
 #card .go{flex:1;text-align:center;box-shadow:0 3px 0 #1d1a2f}#card .sw{background:#fff}
-/* 广告位：叠在窗外广告牌上；看不到窗时停靠到右下角软木板样式 */
+/* 广告位：贴在画架的画布上；画布看不清时停靠到右上角，样式像钉在软木板上的画 */
 #ad{position:fixed;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#6b6578;font:700 12px "Noto Sans SC";text-align:center;pointer-events:auto;overflow:hidden}
-#ad.inwin{background:repeating-linear-gradient(45deg,#f4efe4 0 10px,#ebe4d6 10px 20px);border:3px solid #3b3a45}
+#ad.canvas{background:#fbf8f1;color:#8a8296;box-shadow:inset 0 0 0 2px #e6dfd0}
+#ad.canvas::after{content:"";position:absolute;inset:8px;border:2px dashed #d9d2c4;border-radius:4px;pointer-events:none}
 #ad.dock{right:18px;top:104px;width:300px;height:250px;background:repeating-linear-gradient(45deg,#f4efe4 0 10px,#ebe4d6 10px 20px);border:10px solid #c99566;box-shadow:4px 4px 0 #1d1a2f;transform:rotate(1.5deg)}
 #ad small{position:absolute;left:6px;top:4px;font:400 8px "Press Start 2P";color:#9a93a8}
 #ad em{font-style:normal;font-weight:400;font-size:11px;opacity:.8}
@@ -38,8 +39,8 @@ body{font:400 14px/1.5 "Noto Sans SC",system-ui,sans-serif;color:#fff;user-selec
 </style></head><body>
 <canvas id="c"></canvas>
 <div class="ui" id="brand"><span id="bn"></span></div>
-<div class="ui" id="views"><button data-v="corner">门口一角</button><button data-v="floor">趴在地上</button><button data-v="bed">躺在床上</button><button data-v="top">天花板往下</button></div>
-<div class="ui" id="times"><button data-t="day">白天</button><button data-t="sunset">傍晚</button><button data-t="night">夜晚</button></div>
+<div class="ui" id="views"><button data-v="bed">躺在床上</button><button data-v="corner">门口一角</button><button data-v="floor">趴在地上</button><button data-v="top">天花板往下</button></div>
+<div class="ui" id="times"><button data-t="auto" title="跟着你那边的时间走">自动</button><button data-t="day">白天</button><button data-t="sunset">傍晚</button><button data-t="night">夜晚</button></div>
 <label class="ui" id="fishw">鱼眼<input id="fish" type="range" min="40" max="86" value="72"></label>
 <div class="ui" id="hint"></div>
 <div id="tag"></div>

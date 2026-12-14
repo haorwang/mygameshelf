@@ -16,7 +16,7 @@ function makeRamp() {
   const t = new THREE.DataTexture(data, n, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
 }
 export const RAMP = makeRamp();
-export const TEX_PER_M = 36;
+export const TEX_PER_M = 44;
 
 export function canvasTex(w, h, draw, repeat) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; draw(g, w, h);
@@ -53,13 +53,31 @@ export function toon(c, o = {}) {
 }
 // 夜里会亮的材质（灯、窗、星星贴纸）
 export const glows = [];
-export function glow(c, g, strength = 1) { const m = toon(c, { unique: true }); m.emissive = new THREE.Color(g); m.emissiveIntensity = 0; glows.push({ m, s: strength }); return m; }
+export function glow(c, g, strength = 1, base = 0) { const m = toon(c, { unique: true }); m.emissive = new THREE.Color(g); m.emissiveIntensity = base; glows.push({ m, s: strength, b: base }); return m; }
 
 export function box(w, h, d) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.getAttribute('uv');
   const spans = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]], k = TEX_PER_M / 16;
   for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * spans[f][0] * k, uv.getY(i) * spans[f][1] * k); }
   uv.needsUpdate = true; return g;
+}
+/** 圆角盒子：分段盒子的顶点先夹到内盒，再沿外推方向推出半径 r，法线顺着推的方向，卡通光下边缘会有一条亮边 */
+export function rbox(w, h, d, r, k = 3) {
+  r = Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4);
+  const n = 2 * k + 1, g = new THREE.BoxGeometry(w, h, d, n, n, n);
+  const p = g.getAttribute('position'), nr = g.getAttribute('normal'), uv = g.getAttribute('uv');
+  const half = [w / 2, h / 2, d / 2], v = [0, 0, 0], c = [0, 0, 0];
+  const remap = (x, hh, size) => { const i = Math.round((x / size + 0.5) * n); return i <= k ? -hh + r * i / k : hh - r * (n - i) / k; };
+  for (let i = 0; i < p.count; i++) {
+    v[0] = remap(p.getX(i), half[0], w); v[1] = remap(p.getY(i), half[1], h); v[2] = remap(p.getZ(i), half[2], d);
+    for (let a = 0; a < 3; a++) c[a] = Math.max(-half[a] + r, Math.min(half[a] - r, v[a]));
+    let dx = v[0] - c[0], dy = v[1] - c[1], dz = v[2] - c[2]; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+    p.setXYZ(i, c[0] + dx * r, c[1] + dy * r, c[2] + dz * r); nr.setXYZ(i, dx, dy, dz);
+  }
+  // 贴图密度跟 box() 一致
+  const spans = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]], kk = TEX_PER_M / 16, per = (n + 1) * (n + 1);
+  for (let f = 0; f < 6; f++) for (let j = 0; j < per; j++) { const i = f * per + j; uv.setXY(i, uv.getX(i) * spans[f][0] * kk, uv.getY(i) * spans[f][1] * kk); }
+  p.needsUpdate = nr.needsUpdate = uv.needsUpdate = true; g.computeBoundingSphere(); return g;
 }
 export function spherify(g, c = new THREE.Vector3()) {
   const p = g.getAttribute('position'), n = g.getAttribute('normal'), v = new THREE.Vector3();
@@ -79,6 +97,7 @@ export class FB {
   add(m, cast = true) { m.castShadow = cast; m.receiveShadow = true; this.g.add(m); return m; }
   m(c) { return typeof c === 'string' ? toon(c) : c; }
   b(w, h, d, c, x = 0, y = 0, z = 0, cast = true) { const m = new THREE.Mesh(box(w, h, d), this.m(c)); m.position.set(x, y + h / 2, z); return this.add(m, cast); }
+  rb(w, h, d, r, c, x = 0, y = 0, z = 0, cast = true) { const m = new THREE.Mesh(rbox(w, h, d, r), this.m(c)); m.position.set(x, y + h / 2, z); return this.add(m, cast); }
   cyl(r, h, c, x = 0, y = 0, z = 0, seg = 10, r2 = r) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, h, seg), this.m(c)); m.position.set(x, y + h / 2, z); return this.add(m); }
   ball(r, c, x = 0, y = 0, z = 0, detail = 1) { const g = new THREE.IcosahedronGeometry(r, detail); spherify(g); const m = new THREE.Mesh(g, this.m(c)); m.position.set(x, y, z); return this.add(m); }
   at(x, y, z, ry = 0) { this.g.position.set(x, y, z); this.g.rotation.y = ry; return this; }

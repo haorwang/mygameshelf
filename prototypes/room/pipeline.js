@@ -12,7 +12,7 @@ export class FisheyePixel {
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping;
     this.SS = 2;              // 源缓冲相对输出格子的倍数
-    this.targetRows = 450;    // 输出大约多少行像素（高分辨率像素风）
+    this.targetRows = 600;    // 输出大约多少行像素（按物理像素算，视网膜屏也一样细）
     this.srcHalf = THREE.MathUtils.degToRad(74); // 源透视相机的水平半视角
     this.fo = THREE.MathUtils.degToRad(70);      // 鱼眼水平半视角
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 120);
@@ -94,9 +94,13 @@ export class FisheyePixel {
   }
   resize(w, h) {
     this.W = w; this.H = h;
-    this.renderer.setSize(w, h, false);
-    const scale = Math.max(1, Math.round(Math.min(h, w * 0.75) / this.targetRows));
-    this.scale = scale; this.innerW = Math.ceil(w / scale); this.innerH = Math.ceil(h / scale);
+    // 按物理像素切格子：视网膜屏上一个游戏像素 = 3 个物理像素左右（以前是 4 个）
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false);
+    const dw = Math.round(w * dpr), dh = Math.round(h * dpr);
+    let scale = Math.max(2, Math.round(Math.min(dh, dw * 0.75) / this.targetRows));
+    while ((dw / scale) * (dh / scale) > 620000) scale++;   // 格子总数封顶，手机和 4K 屏都不至于太费
+    this.scale = scale; this.innerW = Math.ceil(dw / scale); this.innerH = Math.ceil(dh / scale);
     this.srcW = this.innerW * this.SS; this.srcH = this.innerH * this.SS;
     for (const rt of [this.colorRT, this.normalRT, this.maskRT]) rt.setSize(this.srcW, this.srcH);
     const u = this.mat.uniforms; u.uScale.value = scale; u.uInner.value.set(this.innerW, this.innerH); u.uSrc.value.set(this.srcW, this.srcH);
