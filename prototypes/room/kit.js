@@ -16,7 +16,7 @@ function makeRamp() {
   const t = new THREE.DataTexture(data, n, 1, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
 }
 export const RAMP = makeRamp();
-export const TEX_PER_M = 26;
+export const TEX_PER_M = 36;
 
 export function canvasTex(w, h, draw, repeat) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; draw(g, w, h);
@@ -30,10 +30,11 @@ function pattern(kind) {
   return PAT[kind] = canvasTex(16, 16, (g) => {
     g.fillStyle = '#fff'; g.fillRect(0, 0, 16, 16);
     const px = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-    if (kind === 'plank') { for (let x = 3; x < 16; x += 4) px(x, 0, '#d5cdc4', 1, 16); px(1, 5, '#e3dbd2'); px(9, 12, '#e3dbd2'); px(13, 2, '#e3dbd2'); }
+    if (kind === 'plank') { for (let x = 3; x < 16; x += 4) px(x, 0, '#d8d0c7', 1, 16); for (let x = 0; x < 16; x += 4) px(x, (x * 7 + 3) % 16, '#dfd8cf', 3, 1); px(9, 5, '#eee9e2', 1, 2); }
     if (kind === 'stars') { px(3, 3, '#ffffffcc'); px(2, 3, '#e9e6f6'); px(4, 3, '#e9e6f6'); px(3, 2, '#e9e6f6'); px(3, 4, '#e9e6f6'); px(11, 10, '#e9e6f6'); px(12, 10, '#e9e6f6'); px(11, 11, '#e9e6f6'); px(12, 11, '#e9e6f6'); px(8, 14, '#eeeaf6'); }
     if (kind === 'stripes') { for (let x = 0; x < 16; x += 8) px(x, 0, '#e8e2ef', 3, 16); }
     if (kind === 'knit') { for (let y = 0; y < 16; y += 4) for (let x = (y / 4) % 2 * 2; x < 16; x += 4) px(x, y, '#e2dbe4', 2, 2); }
+    if (kind === 'peg') { for (let y = 2; y < 16; y += 4) for (let x = 2; x < 16; x += 4) px(x, y, '#a9b3c8'); }
     if (kind === 'check') { for (let y = 0; y < 16; y += 8) for (let x = (y / 8) % 2 * 8; x < 16; x += 16) px(x, y, '#cfc6d6', 8, 8); }
     if (kind === 'speckle') { let s = 7; for (let i = 0; i < 10; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; const x = s % 16; s = (s * 1103515245 + 12345) & 0x7fffffff; px(x, s % 16, i % 2 ? '#efefef' : '#e3e3e3'); } }
   }, true);

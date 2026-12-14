@@ -12,7 +12,7 @@ export class FisheyePixel {
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping;
     this.SS = 2;              // 源缓冲相对输出格子的倍数
-    this.targetRows = 300;    // 输出大约多少行像素（高分辨率像素风）
+    this.targetRows = 450;    // 输出大约多少行像素（高分辨率像素风）
     this.srcHalf = THREE.MathUtils.degToRad(74); // 源透视相机的水平半视角
     this.fo = THREE.MathUtils.degToRad(70);      // 鱼眼水平半视角
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 120);
