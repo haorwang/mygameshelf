@@ -190,9 +190,9 @@ function drawTv(t, dt) {
   tvL.color.set(on ? GAMES[tvState.i].bg : '#3f6fff'); tvL.intensity = (tod === 'day' ? 2 : 9) * (on ? 1.3 : 0.7);
 }
 
-// ---------------- 广告位：画架上的画布。谷歌广告不能缩放，所以用固定 200×200 的小方块，
-// 画布在屏幕上投影够大、并且大致朝着镜头时，广告就居中贴在画布上；否则停靠到角落
-const AD = 200, ad = $('ad'), toCam = new THREE.Vector3();
+// ---------------- 广告位：钉在画架上的一叠纸。谷歌广告不能缩放，所以用固定 180×150 的「小长方形」，外面一圈是纸边、图钉和夹子。
+// 画架在屏幕上投影够大、并且大致朝着镜头时，纸就贴在画布中间（纸可以比画板宽一点，像真的夹在上面）；否则停靠到角落
+const AW = 180, AH = 150, ad = $('ad'), toCam = new THREE.Vector3();
 function placeAd() {
   let at = null;
   if (state === 'room') {
@@ -200,14 +200,15 @@ function placeAd() {
     toCam.copy(cam.position).sub(R.adCenter).normalize();
     if (q.every(p => p.z < 1.35) && R.adNormal.dot(toCam) > 0.75) {
       const x0 = Math.max(q[0].x, q[3].x), x1 = Math.min(q[1].x, q[2].x), y0 = Math.max(q[0].y, q[1].y), y1 = Math.min(q[2].y, q[3].y);
-      const c = P.project(R.adCenter, new THREE.Vector3()), l = c.x - AD / 2, t = c.y - AD / 2;
-      if (x1 - x0 > AD * 0.9 && y1 - y0 > AD * 0.9 && l > 4 && t > 56 && l + AD < innerWidth - 4 && t + AD < innerHeight - 60) at = { l, t };
+      const c = P.project(R.adCenter, new THREE.Vector3()), l = Math.round(c.x - AW / 2), t = Math.round(c.y - AH / 2);
+      // 纸的投影要比广告大一圈（四周留纸边）才贴上去
+      if (l >= x0 + 4 && l + AW <= x1 - 4 && t >= y0 && t + AH <= y1 - 2 && l > 4 && t > 56 && l + AW < innerWidth - 4 && t + AH < innerHeight - 60) at = { l, t };
     }
   }
-  if (at) { ad.className = 'canvas'; ad.style.cssText = `left:${at.l}px;top:${at.t}px;width:${AD}px;height:${AD}px`; }
+  if (at) { ad.className = 'canvas'; ad.style.cssText = `left:${at.l}px;top:${at.t}px`; }
   else { ad.className = 'dock'; ad.style.cssText = ''; }
 }
-window.__adBox = () => ad.getBoundingClientRect().toJSON();
+window.__adDbg = () => ({ q: R.adQuad.map(v => P.project(v, new THREE.Vector3())), c: P.project(R.adCenter, new THREE.Vector3()), cls: ad.className });
 
 // ---------------- 声音（WebAudio 小音效）
 let AC = null; function audio() { try { AC = AC || new AudioContext(); } catch (e) {} }

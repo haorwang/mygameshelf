@@ -13,8 +13,8 @@ const SHX = 0.0;                               // 游戏架（后墙）
 const TVX = 1.95, TVZ = Z0 + 0.6;              // 电视柜（后墙）
 const CX = 0.75, CZ = -0.7, CR = 0.15;        // 游戏机（地上）
 export const LAYOUT = { bean: [1.75, 0.45], boyFace: [TVX, TVZ] };
-// 画架 v4：小一号，挪到左墙边、床尾斜前方，不再挡在画面正中。画布是方的，正好装一个 200×200 的谷歌小方块广告
-export const EASEL = { x: -2.95, z: -0.6, cy: 1.24, w: 1.16, h: 1.12, tilt: 0.1 };
+// 画架 v5：小一号，在左墙边书桌前、离床再远一点。画板上夹着一叠纸，最上面那张是 180×150 的谷歌小长方形广告（HTML 覆盖层）
+export const EASEL = { x: -2.7, z: -1.05, cy: 1.26, w: 1.3, h: 1.16, tilt: 0.1 };
 
 const hit = (obj, id, label) => { obj.userData.hit = { id, label }; return obj; };
 
@@ -157,9 +157,27 @@ export function buildRoom(scene, camHint) {
     click(eg, 'easel', '画架 · 画布就是广告位');
     add(eg);
     eg.g.updateMatrixWorld(true);
-    R.adQuad = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => cv.localToWorld(new THREE.Vector3(sx * (E.w / 2 - 0.03), sy * (E.h / 2 - 0.03), 0.03)));
+    // 画板上用图钉、夹子固定着一叠纸：底下两张歪着露边，最上面那张正着——广告就印在这张纸上（HTML 盖在它的投影中间）
+    const SW = E.w - 0.1, SH = E.h - 0.12, SY = -0.02;
+    const paperTex = (lined, tint) => canvasTex(48, 42, g => {
+      g.fillStyle = tint; g.fillRect(0, 0, 48, 42);
+      if (lined) { g.fillStyle = '#e3d6b8'; for (let y = 6; y < 42; y += 5) g.fillRect(2, y, 44, 1); g.fillStyle = '#f0a8a8'; g.fillRect(6, 0, 1, 42); }
+      g.fillStyle = '#00000014'; g.fillRect(0, 41, 48, 1); g.fillRect(47, 0, 1, 42);
+    });
+    const sheet = (w, h, x, y, z, rz, tex) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toon('#ffffff', { map: tex, unique: true })); m.position.set(x, y, z); m.rotation.z = rz; cv.add(m); return m; };
+    sheet(SW * 0.92, SH * 0.95, -0.07, SY - 0.06, 0.034, 0.13, paperTex(false, '#e9c9a0'));
+    sheet(SW * 0.95, SH * 0.96, 0.08, SY - 0.03, 0.038, -0.09, paperTex(true, '#fff0c8'));
+    { const top = sheet(SW, SH, 0, SY, 0.042, 0, paperTex(false, '#fbf8f1')); const gm = glow('#ffffff', '#6a6290', 0.55); gm.map = top.material.map; top.material = gm; }   // 夜里纸微微泛光，广告周围不至于一片黑
+    for (const [x, c] of [[-SW / 2 + 0.07, '#e04e5b'], [SW / 2 - 0.07, '#3fa39b']]) {
+      const pin = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), toon(c)); pin.scale.z = 0.7; pin.position.set(x, SY + SH / 2 - 0.06, 0.06); pin.castShadow = true; cv.add(pin);
+    }
+    const bclip = new THREE.Mesh(rbox(0.16, 0.08, 0.04, 0.012, 1), toon('#2a2933')); bclip.position.set(0, SY + SH / 2 - 0.005, 0.06); cv.add(bclip);
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.008, 4, 10, Math.PI), toon(PAL.chrome)); loop.position.set(0, SY + SH / 2 + 0.03, 0.07); loop.rotation.x = -0.5; cv.add(loop);
+    eg.g.updateMatrixWorld(true);
+    // 广告投影用最上面那张纸（留出顶上图钉夹子那一条）
+    R.adQuad = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => cv.localToWorld(new THREE.Vector3(sx * (SW / 2 - 0.02), SY + (sy > 0 ? SH / 2 - 0.1 : -SH / 2 + 0.02), 0.045)));
     R.adNormal = new THREE.Vector3(0, 0, 1).transformDirection(cv.matrixWorld);
-    R.adCenter = cv.localToWorld(new THREE.Vector3(0, 0, 0.03));
+    R.adCenter = cv.localToWorld(new THREE.Vector3(0, SY - 0.04, 0.045));
   }
 
   // ---------------- 电视柜 + 老电视
