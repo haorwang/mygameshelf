@@ -190,21 +190,24 @@ function drawTv(t, dt) {
   tvL.color.set(on ? GAMES[tvState.i].bg : '#3f6fff'); tvL.intensity = (tod === 'day' ? 2 : 9) * (on ? 1.3 : 0.7);
 }
 
-// ---------------- 广告位：画架上的画布。画布正对镜头、够大时，HTML 广告就贴在画布投影出来的框里；否则停靠到角落
-const ad = $('ad'), toCam = new THREE.Vector3();
+// ---------------- 广告位：画架上的画布。谷歌广告不能缩放，所以用固定 200×200 的小方块，
+// 画布在屏幕上投影够大、并且大致朝着镜头时，广告就居中贴在画布上；否则停靠到角落
+const AD = 200, ad = $('ad'), toCam = new THREE.Vector3();
 function placeAd() {
-  let box = null;
+  let at = null;
   if (state === 'room') {
     const q = R.adQuad.map(v => P.project(v, new THREE.Vector3()));
     toCam.copy(cam.position).sub(R.adCenter).normalize();
-    if (q.every(p => p.z < 1.35) && R.adNormal.dot(toCam) > 0.8) {
+    if (q.every(p => p.z < 1.35) && R.adNormal.dot(toCam) > 0.75) {
       const x0 = Math.max(q[0].x, q[3].x), x1 = Math.min(q[1].x, q[2].x), y0 = Math.max(q[0].y, q[1].y), y1 = Math.min(q[2].y, q[3].y);
-      if (x1 - x0 > 150 && y1 - y0 > 110 && x0 > 4 && y0 > 50 && x1 < innerWidth - 4 && y1 < innerHeight - 60) box = { x0, y0, x1, y1 };
+      const c = P.project(R.adCenter, new THREE.Vector3()), l = c.x - AD / 2, t = c.y - AD / 2;
+      if (x1 - x0 > AD * 0.9 && y1 - y0 > AD * 0.9 && l > 4 && t > 56 && l + AD < innerWidth - 4 && t + AD < innerHeight - 60) at = { l, t };
     }
   }
-  if (box) { ad.className = 'canvas'; ad.style.cssText = `left:${box.x0}px;top:${box.y0}px;width:${box.x1 - box.x0}px;height:${box.y1 - box.y0}px`; }
+  if (at) { ad.className = 'canvas'; ad.style.cssText = `left:${at.l}px;top:${at.t}px;width:${AD}px;height:${AD}px`; }
   else { ad.className = 'dock'; ad.style.cssText = ''; }
 }
+window.__adBox = () => ad.getBoundingClientRect().toJSON();
 
 // ---------------- 声音（WebAudio 小音效）
 let AC = null; function audio() { try { AC = AC || new AudioContext(); } catch (e) {} }

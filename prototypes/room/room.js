@@ -13,7 +13,8 @@ const SHX = 0.0;                               // 游戏架（后墙）
 const TVX = 1.95, TVZ = Z0 + 0.6;              // 电视柜（后墙）
 const CX = 0.75, CZ = -0.7, CR = 0.15;        // 游戏机（地上）
 export const LAYOUT = { bean: [1.75, 0.45], boyFace: [TVX, TVZ] };
-export const EASEL = { x: -2.0, z: -1.55, cy: 1.55, w: 1.75, h: 1.45, tilt: 0.16 };
+// 画架 v4：小一号，挪到左墙边、床尾斜前方，不再挡在画面正中。画布是方的，正好装一个 200×200 的谷歌小方块广告
+export const EASEL = { x: -2.95, z: -0.6, cy: 1.24, w: 1.16, h: 1.12, tilt: 0.1 };
 
 const hit = (obj, id, label) => { obj.userData.hit = { id, label }; return obj; };
 
@@ -121,11 +122,11 @@ export function buildRoom(scene, camHint) {
       const d = b.clone().sub(a), m = new THREE.Mesh(rbox(r * 2, d.length(), r * 2, r * 0.6, 1), toon(c));
       m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; eg.g.add(m); return m;
     };
-    const top = E.cy + E.h / 2 + 0.35;
-    leg(new THREE.Vector3(-0.55, 0, 0.18), new THREE.Vector3(-0.08, top, -0.08));
-    leg(new THREE.Vector3(0.55, 0, 0.18), new THREE.Vector3(0.08, top, -0.08));
-    leg(new THREE.Vector3(0, 0, -0.75), new THREE.Vector3(0, top - 0.1, -0.12));
-    leg(new THREE.Vector3(-0.3, 0.6, 0.05), new THREE.Vector3(0.3, 0.6, 0.05), 0.02, pineD); // 横撑
+    const top = E.cy + E.h / 2 + 0.22;
+    leg(new THREE.Vector3(-0.38, 0, 0.16), new THREE.Vector3(-0.06, top, -0.06));
+    leg(new THREE.Vector3(0.38, 0, 0.16), new THREE.Vector3(0.06, top, -0.06));
+    leg(new THREE.Vector3(0, 0, -0.55), new THREE.Vector3(0, top - 0.08, -0.1));
+    leg(new THREE.Vector3(-0.22, 0.45, 0.08), new THREE.Vector3(0.22, 0.45, 0.08), 0.02, pineD); // 横撑
     const cv = new THREE.Group(); cv.position.set(0, E.cy, 0.02); cv.rotation.x = -E.tilt; eg.g.add(cv);
     const board = new THREE.Mesh(rbox(E.w, E.h, 0.05, 0.015, 1), toon('#f4efe4')); board.castShadow = true; cv.add(board);
     // 画布上一张画了一半的画：海边、太阳、棕榈树，右下角还只有铅笔稿
@@ -142,17 +143,17 @@ export function buildRoom(scene, camHint) {
     });
     const face = new THREE.Mesh(new THREE.PlaneGeometry(E.w - 0.04, E.h - 0.04), toon('#ffffff', { map: paint, unique: true })); face.position.z = 0.027; cv.add(face);
     // 托板、颜料管、顶上的夹子
-    const ledge = new THREE.Mesh(rbox(E.w + 0.25, 0.05, 0.2, 0.015, 1), toon(pine)); ledge.position.set(0, -E.h / 2 - 0.03, 0.06); ledge.castShadow = true; cv.add(ledge);
-    for (const [x, c] of [[-0.6, '#e04e5b'], [-0.48, '#ffd23f'], [0.5, '#3fa39b'], [0.62, '#5d7fb8']]) { const tb = new THREE.Mesh(rbox(0.1, 0.04, 0.04, 0.015, 1), toon(c)); tb.position.set(x, -E.h / 2 + 0.01, 0.09); tb.rotation.y = x; cv.add(tb); }
+    const ledge = new THREE.Mesh(rbox(E.w + 0.16, 0.05, 0.2, 0.015, 1), toon(pine)); ledge.position.set(0, -E.h / 2 - 0.03, 0.06); ledge.castShadow = true; cv.add(ledge);
+    for (const [x, c] of [[-0.42, '#e04e5b'], [-0.31, '#ffd23f'], [0.33, '#3fa39b'], [0.44, '#5d7fb8']]) { const tb = new THREE.Mesh(rbox(0.1, 0.04, 0.04, 0.015, 1), toon(c)); tb.position.set(x, -E.h / 2 + 0.01, 0.09); tb.rotation.y = x; cv.add(tb); }
     const clamp = new THREE.Mesh(rbox(0.2, 0.08, 0.1, 0.02, 1), toon(pineD)); clamp.position.set(0, E.h / 2 + 0.03, 0); cv.add(clamp);
     // 旁边的小凳子：调色板、笔筒
-    eg.rb(0.42, 0.05, 0.42, 0.02, '#e04e5b', 0.95, 0.5, 0.25); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) eg.cyl(0.025, 0.5, PAL.chrome, 0.95 + sx * 0.16, 0, 0.25 + sz * 0.16, 6);
-    const pal = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 16), toon('#e8c9a0')); pal.scale.set(1.2, 1, 0.85); pal.position.set(0.9, 0.56, 0.22); eg.g.add(pal);
-    for (const [dx, dz, c] of [[-0.12, -0.05, '#e04e5b'], [-0.04, -0.11, '#ffd23f'], [0.07, -0.1, '#3fa39b'], [0.14, 0.0, '#5d7fb8'], [0.08, 0.09, '#f4efe4']]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 8), toon(c)); b.position.set(0.9 + dx, 0.575, 0.22 + dz); eg.g.add(b); }
-    eg.cyl(0.07, 0.16, '#9fd3c7', 1.08, 0.55, 0.38, 10);
-    for (const [dx, c] of [[-0.02, '#e04e5b'], [0.02, '#3fa39b'], [0.0, '#ffd23f']]) { const p = eg.b(0.015, 0.28, 0.015, PAL.woodLight, 1.08 + dx, 0.62, 0.38, false); p.rotation.z = dx * 6; eg.b(0.025, 0.04, 0.025, c, 1.08 + dx * 2.2, 0.88, 0.38, false); }
+    const SX = 0.8; eg.rb(0.42, 0.05, 0.42, 0.02, '#e04e5b', SX, 0.5, 0.25); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) eg.cyl(0.025, 0.5, PAL.chrome, SX + sx * 0.16, 0, 0.25 + sz * 0.16, 6);
+    const pal = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 16), toon('#e8c9a0')); pal.scale.set(1.2, 1, 0.85); pal.position.set(SX - 0.05, 0.56, 0.22); eg.g.add(pal);
+    for (const [dx, dz, c] of [[-0.12, -0.05, '#e04e5b'], [-0.04, -0.11, '#ffd23f'], [0.07, -0.1, '#3fa39b'], [0.14, 0.0, '#5d7fb8'], [0.08, 0.09, '#f4efe4']]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 8), toon(c)); b.position.set(SX - 0.05 + dx, 0.575, 0.22 + dz); eg.g.add(b); }
+    eg.cyl(0.07, 0.16, '#9fd3c7', SX + 0.13, 0.55, 0.38, 10);
+    for (const [dx, c] of [[-0.02, '#e04e5b'], [0.02, '#3fa39b'], [0.0, '#ffd23f']]) { const p = eg.b(0.015, 0.28, 0.015, PAL.woodLight, SX + 0.13 + dx, 0.62, 0.38, false); p.rotation.z = dx * 6; eg.b(0.025, 0.04, 0.025, c, SX + 0.13 + dx * 2.2, 0.88, 0.38, false); }
     // 地上的颜料点
-    for (const [x, z, r, c] of [[0.3, 0.4, 0.09, '#e04e5b'], [-0.4, 0.5, 0.06, '#3fa39b'], [0.6, 0.65, 0.05, '#ffd23f'], [-0.15, 0.75, 0.04, '#5d7fb8']]) { const d = new THREE.Mesh(new THREE.CircleGeometry(r, 9), toon(c)); d.rotation.x = -Math.PI / 2; d.position.set(x, 0.045, z); eg.g.add(d); }
+    for (const [x, z, r, c] of [[0.25, 0.35, 0.08, '#e04e5b'], [-0.3, 0.45, 0.05, '#3fa39b'], [0.5, 0.6, 0.05, '#ffd23f'], [-0.1, 0.65, 0.04, '#5d7fb8']]) { const d = new THREE.Mesh(new THREE.CircleGeometry(r, 9), toon(c)); d.rotation.x = -Math.PI / 2; d.position.set(x, 0.045, z); eg.g.add(d); }
     click(eg, 'easel', '画架 · 画布就是广告位');
     add(eg);
     eg.g.updateMatrixWorld(true);
