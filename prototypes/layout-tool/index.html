@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>房间摆放草稿 · 3D</title>
+<meta name="claude:search" content="男孩卧室首页的 3D 摆放草稿工具：用粗积木摆床、电视、游戏架、男孩、画架广告位等物件，拖动、转向、调大小，摆鱼眼镜头的位置和朝向，右下角实时看鱼眼像素预览，摆好后保存给 Claude 照着重新精细设计。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#1a1728}
+body{font:400 13px/1.45 "Noto Sans SC",system-ui,sans-serif;color:#ece8f6;user-select:none}
+#side{position:fixed;left:0;top:0;bottom:0;width:300px;overflow-y:auto;background:#221e33;border-right:2px solid #110e1a;padding:12px 12px 40px;z-index:5}
+#side::-webkit-scrollbar{width:8px}#side::-webkit-scrollbar-thumb{background:#3b3552;border-radius:4px}
+h1{font:900 16px "Noto Sans SC";margin:2px 0 2px}
+.sub{color:#9f97b8;font-size:12px;margin-bottom:10px}
+h2{font:700 12px "Noto Sans SC";color:#ffd23f;margin:14px 0 6px;letter-spacing:.05em}
+#palette{display:flex;flex-wrap:wrap;gap:5px}
+#palette button{border:0;border-radius:6px;padding:4px 8px;font:700 12px "Noto Sans SC";color:#1d1a2f;background:#ece8f6;cursor:pointer;box-shadow:inset 4px 0 0 var(--c)}
+#palette button:hover{background:#fff}
+.row{display:flex;gap:6px;align-items:center;margin:4px 0}.row label{min-width:24px;color:#9f97b8;flex:none}
+input[type=number],input[type=text],select,textarea{background:#15121f;border:1px solid #3b3552;color:#fff;border-radius:5px;padding:3px 5px;font:400 12px "Noto Sans SC";width:100%;min-width:0}
+textarea{resize:vertical;min-height:44px}
+input[type=range]{width:100%}
+input[type=color]{width:34px;height:24px;border:0;background:none;padding:0}
+.btn{border:0;border-radius:6px;padding:5px 9px;font:700 12px "Noto Sans SC";background:#3b3552;color:#fff;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#4c4568}.btn.y{background:#ffd23f;color:#1d1a2f}.btn.y:hover{background:#ffe27a}.btn.r{background:#7a2f45}
+.btn:disabled{opacity:.5;cursor:default}
+#selbox.off .on{display:none}#selbox:not(.off) .none{display:none}
+.none{color:#7f789a;font-size:12px}
+#selname{font:900 14px "Noto Sans SC";color:#fff}
+.chk{display:inline-flex;align-items:center;gap:4px;margin-right:10px;color:#cfc8e2}
+.tip{color:#7f789a;font-size:11.5px;margin-top:4px}
+#main{position:fixed;left:300px;top:0;right:0;bottom:0}
+canvas{display:block;position:absolute;touch-action:none}
+#ed{inset:0;width:100%;height:100%;cursor:grab}
+#pv{right:14px;bottom:14px;width:440px;height:276px;border:3px solid #ffd23f;border-radius:10px;box-shadow:0 8px 24px #0008;image-rendering:pixelated;cursor:crosshair;z-index:3}
+body.pvbig #pv{inset:0;width:100%;height:100%;border:0;border-radius:0;z-index:1}
+body.pvbig #ed{left:auto;top:auto;right:14px;bottom:14px;width:440px;height:276px;border:3px solid #9f97b8;border-radius:10px;z-index:3}
+#pvlabel{position:absolute;right:20px;bottom:296px;z-index:4;background:#ffd23f;color:#1d1a2f;font:700 11.5px "Noto Sans SC";padding:3px 8px;border-radius:6px;cursor:pointer}
+body.pvbig #pvlabel{display:none}
+#help{position:absolute;left:12px;bottom:12px;z-index:4;background:#110e1acc;border-radius:8px;padding:7px 10px;font-size:12px;color:#cfc8e2;max-width:560px}
+#help b{color:#ffd23f;font-weight:700}
+body.pvbig #help .ed{display:none}body:not(.pvbig) #help .pv{display:none}
+#top{position:absolute;right:14px;top:12px;z-index:4;display:flex;gap:6px}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:2}
+.lab{position:absolute;left:0;top:0;background:#110e1acc;color:#fff;font:700 11px "Noto Sans SC";padding:1px 6px;border-radius:5px;white-space:nowrap;pointer-events:auto;cursor:pointer}
+.lab.ad{background:#ff6fa8;color:#1d1a2f}.lab.sel{background:#ffd23f;color:#1d1a2f}
+#status{position:fixed;left:50%;top:14px;transform:translate(-50%,-40px);background:#ffd23f;color:#1d1a2f;font:700 13px "Noto Sans SC";padding:6px 14px;border-radius:8px;z-index:9;transition:transform .2s}
+#status.on{transform:translate(-50%,0)}
+@media (max-width:760px){#side{width:100%;height:46%;top:auto;bottom:0;border-right:0;border-top:2px solid #110e1a}#main{left:0;bottom:46%}#pv{width:200px;height:126px}#pvlabel{bottom:146px}#help{display:none}body.pvbig #ed{width:200px;height:126px}}
+</style></head>
+<body>
+<div id="side">
+  <h1>房间摆放草稿</h1>
+  <div class="sub">粗积木只管位置、朝向和大小。摆好了点最下面的「保存给 Claude」，正式版会照着这个摆法把每样东西重新精细设计。</div>
+
+  <h2>镜头</h2>
+  <select id="preset"><option value="">换成一个现成机位…</option></select>
+  <div class="row"><label>鱼眼</label><input type="range" id="fo" min="30" max="88" step="1"><span id="fov" style="width:34px;text-align:right">66°</span></div>
+  <div class="row"><label>位置</label><input type="number" id="cpx" step="0.05"><input type="number" id="cpy" step="0.05"><input type="number" id="cpz" step="0.05"></div>
+  <div class="row"><label>看向</label><input type="number" id="clx" step="0.05"><input type="number" id="cly" step="0.05"><input type="number" id="clz" step="0.05"></div>
+  <div class="row"><span class="chk"><input type="checkbox" id="carry" checked>拖镜头时看的点跟着走</span></div>
+  <div class="tip">镜头里拆掉的墙（娃娃屋、窗外往里看那种构图用）：</div>
+  <div><span class="chk"><input type="checkbox" id="hide_front">前墙</span><span class="chk"><input type="checkbox" id="hide_back">后墙</span><span class="chk"><input type="checkbox" id="hide_left">左墙</span><span class="chk"><input type="checkbox" id="hide_right">右墙</span></div>
+
+  <h2>加一个物件</h2>
+  <div id="palette"></div>
+  <div class="tip">粉色的两个是广告位（画架、墙上方块）。新物件放在视角中心，带「贴墙」的会贴在后墙上，拖到哪面墙就贴哪面。</div>
+
+  <h2>选中的物件</h2>
+  <div id="selbox" class="off">
+    <div class="none">在画面里点一个物件，或者点它头上的名字。</div>
+    <div class="on">
+      <div class="row" style="justify-content:space-between"><span id="selname"></span><span><button class="btn" id="bdup">复制</button> <button class="btn r" id="bdel">删除</button></span></div>
+      <div class="row"><label>左右</label><input type="number" id="ox" step="0.05"><label>前后</label><input type="number" id="oz" step="0.05"></div>
+      <div class="row"><label>离地</label><input type="number" id="oy" step="0.05" min="0"><label>颜色</label><input type="color" id="ocol"></div>
+      <div class="row"><label>朝向</label><input type="range" id="orotr" min="-180" max="180" step="5"><input type="number" id="orot" step="15" style="width:74px;flex:none"></div>
+      <div class="row"><button class="btn" id="rl">⟲ 15°</button><button class="btn" id="rr">⟳ 15°</button><button class="btn" id="r90">转 90°</button><button class="btn" id="face">朝镜头</button></div>
+      <div class="row"><label>宽</label><input type="number" id="ow" step="0.05"><label>高</label><input type="number" id="oh" step="0.05"><label>深</label><input type="number" id="od" step="0.05"></div>
+      <div class="row"><label>名字</label><input type="text" id="olab" placeholder="可以改，比如「我的书桌」"></div>
+      <div class="row" style="align-items:flex-start"><label>备注</label><textarea id="onote" placeholder="想让它长什么样、有什么讲究，写这里"></textarea></div>
+    </div>
+  </div>
+
+  <h2>房间大小（米）</h2>
+  <div class="row"><label>宽</label><input type="number" id="rw" step="0.1"><label>深</label><input type="number" id="rd" step="0.1"><label>高</label><input type="number" id="rh" step="0.1"></div>
+
+  <h2>整体想法</h2>
+  <textarea id="note" placeholder="比如：想要从电视里往外看的感觉，男孩要正对镜头……"></textarea>
+
+  <h2>保存</h2>
+  <div class="row"><button class="btn y" id="bsave" disabled style="flex:1">保存给 Claude</button><button class="btn" id="bload" disabled>载入上次保存</button></div>
+  <div class="tip" id="dbnote">平时会自动存在这个浏览器里，刷新不会丢。</div>
+  <div class="row" style="flex-wrap:wrap"><button class="btn" id="bundo">撤销</button><button class="btn" id="bexport">导出文件</button><button class="btn" id="bimport">导入文件</button><button class="btn" id="breset">恢复成现在那版房间</button><button class="btn" id="bclear">清空物件</button></div>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <div class="row"><span class="chk"><input type="checkbox" id="snap" checked>对齐到 5 厘米</span><span class="chk"><input type="checkbox" id="showLab" checked>显示名字</span></div>
+</div>
+<div id="main">
+  <canvas id="ed"></canvas>
+  <canvas id="pv"></canvas>
+  <div id="pvlabel">镜头预览 · 点这里放大</div>
+  <div id="top"><button class="btn y" id="bswap">放大镜头预览</button></div>
+  <div id="help">
+    <span class="ed"><b>拖物件</b> 移动 · <b>Shift+拖</b> 升降 · <b>R</b> 转 15° · <b>拖空白</b> 转视角 · <b>右键拖</b> 平移 · <b>滚轮</b> 远近 · <b>Delete</b> 删除 · <b>Ctrl+D</b> 复制 · <b>Ctrl+Z</b> 撤销<br>黄色小方块是<b>镜头</b>，粉色小球是它<b>看的点</b>，都能拖（Shift+拖调高低）。</span>
+    <span class="pv">现在是从镜头里看：<b>拖</b> 转头 · <b>滚轮</b> 往前/往后走 · <b>W A S D</b> 移动 · <b>Q E</b> 降低/升高 · <b>Alt+滚轮</b> 鱼眼强弱</span>
+  </div>
+</div>
+<div id="labels"></div>
+<div id="status"></div>
+<script type="module" src="tool.js"></script>
+</body></html>
