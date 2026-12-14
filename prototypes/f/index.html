@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游戏架 · 无限缩放地图原型</title>
+<meta name="claude:search" content="一个像地图 App 一样能无限缩放的网页游戏大厅原型。缩到最小是一张画着五个游戏领地的地图，放大后出现每个游戏的实时画面，再放大出现玩法、更新和开始按钮。带面包屑、缩放刻度和小地图。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16202a;--paper:#ffffff;--acc:#e8452c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#2d7f9e;font:16px/1.5 'Noto Sans SC',sans-serif;color:var(--ink)}
+#vp{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none}
+#vp.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;width:4400px;height:2600px;transform-origin:0 0}
+#terrain{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.reg{position:absolute;width:0;height:0}
+.zone{position:absolute;left:-560px;top:-460px;width:1120px;height:920px;border-radius:50%;border:6px dashed;opacity:.55;pointer-events:none}
+.t0{position:absolute;left:0;top:0;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;cursor:pointer;transition:opacity .35s}
+.t0 b{display:block;font-size:150px;line-height:1;font-weight:900;color:#fff;text-shadow:0 8px 0 rgba(0,0,0,.28)}
+.t0 span{display:inline-block;margin-top:24px;font-size:48px;font-weight:700;background:#fff;padding:6px 30px;border-radius:999px}
+.c1{position:absolute;left:-340px;top:-300px;width:640px;transition:opacity .35s;cursor:pointer}
+.c1 canvas{width:640px;height:360px;border-radius:26px;display:block;image-rendering:pixelated;box-shadow:0 18px 0 rgba(0,0,0,.22),0 0 0 8px #fff}
+.c1 h2{margin:34px 0 0;font-size:64px;line-height:1.05;font-weight:900;color:#fff;text-shadow:0 5px 0 rgba(0,0,0,.3)}
+.c1 p{margin:10px 0 0;font-size:30px;font-weight:700;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.3)}
+.d2{position:absolute;left:330px;top:-300px;width:400px;background:var(--paper);border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:14px;box-shadow:0 12px 0 rgba(0,0,0,.2);transition:opacity .35s}
+.d2 .ch{display:flex;flex-wrap:wrap;gap:6px}.d2 .ch span{font-size:13px;font-weight:700;background:#eef1f4;padding:3px 10px;border-radius:999px}
+.d2 p{margin:0;font-size:16px;color:#3a4550}
+.d2 h3{margin:4px 0 0;font-size:13px;color:#5a6672;font-weight:700}
+.d2 .ks{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px}
+kbd{font:700 12px 'Space Grotesk','Noto Sans SC';border:1.5px solid #9aa3ab;border-bottom-width:3px;border-radius:5px;padding:1px 6px;margin-right:4px}
+.d2 button{font:700 18px 'Noto Sans SC';border:0;border-radius:14px;background:var(--acc);color:#fff;padding:14px;min-height:52px;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+[data-lod="2"] .reg:not(.cur) .d2,[data-lod="0"] .c1,[data-lod="0"] .d2,[data-lod="1"] .d2,[data-lod="1"] .t0,[data-lod="2"] .t0{opacity:0;pointer-events:none}
+.ui{position:fixed;pointer-events:none}
+.ui>*{pointer-events:auto}
+.top{left:16px;right:16px;top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pill{background:var(--paper);border-radius:999px;box-shadow:0 4px 0 rgba(0,0,0,.2);padding:9px 16px;font-weight:700;display:flex;align-items:center;gap:8px}
+.logo{font-weight:900;font-size:18px}
+.crumb{font-size:15px;font-weight:500}
+.crumb button{font:inherit;border:0;background:none;padding:4px 2px;cursor:pointer;color:var(--ink)}
+.crumb button:last-child{font-weight:900}
+.crumb i{opacity:.4;font-style:normal}
+.scale{right:16px;top:50%;transform:translateY(-50%);background:var(--paper);border-radius:18px;padding:10px;box-shadow:0 4px 0 rgba(0,0,0,.2);display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.scale button{font:700 14px 'Noto Sans SC';border:0;background:none;border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--ink)}
+.scale button[aria-current=true]{background:var(--ink);color:#fff}
+.scale .zb{font:700 22px 'Space Grotesk';justify-content:center}
+.mini{right:16px;bottom:16px;background:var(--paper);border-radius:16px;padding:8px;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.mini canvas{display:block;width:220px;height:130px;border-radius:10px;cursor:pointer;image-rendering:pixelated}
+.jump{left:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 280px)}
+.jump button{font:700 14px 'Noto Sans SC';border:0;border-radius:999px;background:var(--paper);padding:10px 14px;min-height:44px;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.2);display:flex;gap:8px;align-items:center;color:var(--ink)}
+.jump button span{width:12px;height:12px;border-radius:4px}
+.jump kbd{margin:0}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hint{left:50%;top:70px;transform:translateX(-50%);background:rgba(22,32,42,.85);color:#fff;border-radius:999px;padding:8px 16px;font-size:14px;white-space:nowrap;transition:opacity .6s}
+.boot{position:fixed;inset:0;background:var(--ink);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9;padding:24px;text-align:center}
+.boot.on{display:flex;animation:zin .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes zin{from{transform:scale(.3);opacity:0}}
+.boot h2{margin:0;font-size:44px}
+.boot button{font:700 16px 'Noto Sans SC';border:0;border-radius:999px;background:#fff;padding:12px 24px;min-height:44px;cursor:pointer}
+@media(max-width:760px){.mini{display:none}.jump{max-width:none;right:16px;flex-wrap:nowrap;overflow-x:auto}.jump button{flex:none}.jump kbd{display:none}.scale{top:auto;bottom:84px;transform:none}.hint{display:none}.crumb{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="vp" aria-label="可缩放的游戏地图"><div id="world" data-lod="0"><canvas id="terrain" width="550" height="325" aria-hidden="true"></canvas></div></div>
+<div class="ui top"><div class="pill logo">我的游戏架</div><nav class="pill crumb" id="crumb" aria-label="当前位置"></nav></div>
+<div class="ui hint" id="hint">滚轮或双指缩放 · 拖动平移 · 双击放大 · 数字键 1–5 直达</div>
+<div class="ui scale" id="scale" aria-label="缩放层级">
+<button class="zb" id="zin" aria-label="放大">+</button>
+<button data-l="2">详情</button><button data-l="1">游戏</button><button data-l="0">全图</button>
+<button class="zb" id="zout" aria-label="缩小">−</button>
+</div>
+<div class="ui jump" id="jump"></div>
+<div class="ui mini"><canvas id="mini" width="220" height="130" aria-label="小地图，点一下跳过去"></canvas></div>
+<div class="boot" id="boot" role="dialog" aria-modal="true" aria-labelledby="bt"><h2 id="bt"></h2><p id="bp"></p><button id="back">回到地图（Esc）</button></div>
+<script src="games.js"></script>
+<script>
+{
+const G = window.GAMES, $ = id => document.getElementById(id);
+const WW = 4400, WH = 2600;
+const POS = { naval: [3440, 1560], race: [2350, 640], critter: [880, 760], town: [1060, 1900], rts: [2240, 1960] };
+const world = $('world'), vp = $('vp');
+
+// 地形：五块领地连成一片大陆，外面是海
+const tc = $('terrain'), tg = tc.getContext('2d');
+function hash(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+function noise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+const img = tg.createImageData(550, 325);
+for (let y = 0; y < 325; y++) for (let x = 0; x < 550; x++) {
+  const wx = x * 8, wy = y * 8; let m = 0;
+  for (const k in POS) { const [px, py] = POS[k]; const d = Math.hypot(wx - px, wy - py) / (k === 'naval' ? 520 : 760); m = Math.max(m, 1 - d); }
+  const n = noise(x * 0.04, y * 0.04) * 0.6 + noise(x * 0.12, y * 0.12) * 0.4, h = m + (n - 0.5) * 0.5;
+  const c = h < 0.02 ? [45, 127, 158] : h < 0.07 ? [90, 167, 184] : h < 0.11 ? [230, 214, 160] : h < 0.45 ? (n > 0.55 ? [134, 173, 87] : [156, 191, 106]) : h < 0.62 ? [94, 138, 69] : [184, 176, 138];
+  const i = (y * 550 + x) * 4; img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
+}
+tg.putImageData(img, 0, 0);
+// 河
+tg.strokeStyle = '#3d8fb0'; tg.lineWidth = 3; tg.beginPath();
+for (let x = 60; x < 470; x += 4) { const y = 160 + Math.sin(x * 0.03) * 24 + Math.sin(x * 0.011) * 18; x === 60 ? tg.moveTo(x, y) : tg.lineTo(x, y); } tg.stroke();
+
+// 五个领地
+world.insertAdjacentHTML('beforeend', G.map(g => { const [x, y] = POS[g.id]; return `
+<div class="reg" style="left:${x}px;top:${y}px" data-id="${g.id}">
+<div class="zone" style="border-color:${g.bg};background:${g.bg}22"></div>
+<div class="t0" data-fly="${g.id}"><b>${g.name}</b><span style="color:${g.ink === '#ffffff' ? g.bg : g.accent}">${g.status} · ${g.genre}</span></div>
+<div class="c1" data-fly2="${g.id}"><canvas width="320" height="180"></canvas><h2>${g.name}</h2><p>${g.tag}</p></div>
+<div class="d2">
+<div class="ch">${[g.status, ...g.plat].map(s => `<span>${s}</span>`).join('')}</div>
+<p>${g.desc}</p>
+<h3>怎么玩</h3><div class="ks">${g.keys.map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('')}</div>
+<h3>最近更新 · ${g.updated}</h3><p>${g.log}</p>
+<button data-go="${g.id}" style="background:${g.bg};color:${g.ink}">开始游戏</button>
+</div></div>`; }).join(''));
+const regs = [...world.querySelectorAll('.reg')].map(el => ({ el, id: el.dataset.id, g: G.find(g => g.id === el.dataset.id), cv: el.querySelector('canvas') }));
+
+// 相机（世界坐标中心 + 缩放），目标值平滑追
+let cam = { x: WW / 2, y: WH / 2, s: 0.2 }, tgt = { ...cam };
+const fitS = () => Math.min(innerWidth / WW, innerHeight / WH) * 0.98;
+const LOD = [0, 0.75, 1.5];
+function lodOf(s) { return s < 0.45 ? 0 : s < 1.1 ? 1 : 2; }
+function clampT() { tgt.s = Math.max(fitS() * 0.8, Math.min(3, tgt.s)); tgt.x = Math.max(0, Math.min(WW, tgt.x)); tgt.y = Math.max(0, Math.min(WH, tgt.y)); }
+function zoomAt(f, sx, sy) { const wx = tgt.x + (sx - innerWidth / 2) / tgt.s, wy = tgt.y + (sy - innerHeight / 2) / tgt.s; tgt.s *= f; clampT(); tgt.x = wx - (sx - innerWidth / 2) / tgt.s; tgt.y = wy - (sy - innerHeight / 2) / tgt.s; clampT(); hideHint(); }
+function flyTo(id, l) { const [x, y] = POS[id]; tgt = l === 2 ? { x: x + 200, y: y - 20, s: Math.min(1.5, innerWidth / 1200) < 1.15 ? 1.15 : Math.min(1.5, innerWidth / 1200) } : { x: x - 20, y: y - 40, s: 0.75 }; clampT(); hideHint(); }
+function overview() { tgt = { x: WW / 2, y: WH / 2, s: fitS() }; }
+const hideHint = () => { $('hint').style.opacity = 0; };
+
+vp.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+const ptrs = new Map(); let pinch0 = 0, moved = 0;
+vp.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); vp.setPointerCapture(e.pointerId); vp.classList.add('drag'); moved = 0; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+vp.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return; const p = ptrs.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1];
+  if (ptrs.size === 1) { tgt.x -= dx / tgt.s; tgt.y -= dy / tgt.s; cam.x = tgt.x; cam.y = tgt.y; clampT(); moved += Math.abs(dx) + Math.abs(dy); }
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) zoomAt(d / pinch0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch0 = d; moved = 99; }
+  if (moved > 6) hideHint();
+});
+const up = e => { ptrs.delete(e.pointerId); if (!ptrs.size) vp.classList.remove('drag'); pinch0 = 0; };
+vp.addEventListener('pointerup', up); vp.addEventListener('pointercancel', up);
+vp.addEventListener('dblclick', e => zoomAt(2, e.clientX, e.clientY));
+vp.addEventListener('click', e => {
+  if (moved > 6) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+  const go = el.closest('[data-go]'); if (go) return start(go.dataset.go);
+  const f = el.closest('[data-fly]'); if (f) return flyTo(f.dataset.fly, 1);
+  const f2 = el.closest('[data-fly2]'); if (f2) return flyTo(f2.dataset.fly2, 2);
+});
+$('zin').onclick = () => zoomAt(1.6, innerWidth / 2, innerHeight / 2);
+$('zout').onclick = () => zoomAt(1 / 1.6, innerWidth / 2, innerHeight / 2);
+const near = () => regs.reduce((a, r) => { const [x, y] = POS[r.id], d = Math.hypot(x - cam.x, y - cam.y); return d < a.d ? { r, d } : a; }, { d: 1e9 }).r;
+$('scale').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const l = +b.dataset.l; l === 0 ? overview() : flyTo(near().id, l); });
+$('jump').innerHTML = G.map((g, i) => `<button data-j="${g.id}"><span style="background:${g.bg}"></span>${g.name}<kbd>${i + 1}</kbd></button>`).join('');
+$('jump').querySelectorAll('button').forEach(b => b.onclick = () => flyTo(b.dataset.j, 1));
+$('crumb').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.dataset.c === 'all' ? overview() : flyTo(b.dataset.c, 1); });
+addEventListener('keydown', e => {
+  if (booting) { if (e.key === 'Escape') back(); return; }
+  const k = e.key, step = 120 / tgt.s;
+  if (k >= '1' && k <= '5') flyTo(G[+k - 1].id, 1); else if (k === '0') overview();
+  else if (k === '+' || k === '=') zoomAt(1.4, innerWidth / 2, innerHeight / 2); else if (k === '-') zoomAt(1 / 1.4, innerWidth / 2, innerHeight / 2);
+  else if (k === 'ArrowLeft') tgt.x -= step; else if (k === 'ArrowRight') tgt.x += step; else if (k === 'ArrowUp') tgt.y -= step; else if (k === 'ArrowDown') tgt.y += step;
+  else if (k === 'Enter' && lodOf(cam.s) === 2) start(near().id); else return;
+  clampT(); e.preventDefault();
+});
+let booting = false;
+function start(id) { const g = G.find(x => x.id === id); booting = true; $('bt').textContent = g.name; $('bp').textContent = '正式版这里会直接打开「' + g.name + '」'; $('boot').classList.add('on'); $('back').focus(); }
+function back() { booting = false; $('boot').classList.remove('on'); }
+$('back').onclick = back;
+const mini = $('mini'), mg = mini.getContext('2d');
+mini.addEventListener('click', e => { const r = mini.getBoundingClientRect(); tgt.x = (e.clientX - r.left) / r.width * WW; tgt.y = (e.clientY - r.top) / r.height * WH; if (tgt.s < 0.45) tgt.s = 0.75; clampT(); });
+
+let lastLod = -1, lastCrumb = '';
+function frame(now) {
+  const t = now / 1000, k = 0.16;
+  cam.x += (tgt.x - cam.x) * k; cam.y += (tgt.y - cam.y) * k; cam.s = Math.exp(Math.log(cam.s) + (Math.log(tgt.s) - Math.log(cam.s)) * k);
+  world.style.transform = `translate(${innerWidth / 2 - cam.x * cam.s}px,${innerHeight / 2 - cam.y * cam.s}px) scale(${cam.s})`;
+  const lod = lodOf(cam.s); if (lod !== lastLod) { world.dataset.lod = lod; lastLod = lod; $('scale').querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-current', +b.dataset.l === lod)); }
+  const vx0 = cam.x - innerWidth / 2 / cam.s, vx1 = cam.x + innerWidth / 2 / cam.s, vy0 = cam.y - innerHeight / 2 / cam.s, vy1 = cam.y + innerHeight / 2 / cam.s;
+  if (lod > 0) for (const r of regs) { const [x, y] = POS[r.id]; if (x + 700 > vx0 && x - 700 < vx1 && y + 500 > vy0 && y - 500 < vy1) drawSim(r.cv, r.id, t, 2); }
+  const n = near(); regs.forEach(r => r.el.classList.toggle('cur', r === n)); const crumb = lod === 0 ? 'all' : n.id + lod;
+  if (crumb !== lastCrumb) { lastCrumb = crumb; $('crumb').innerHTML = `<button data-c="all">全部游戏</button>` + (lod ? `<i>›</i><button data-c="${n.id}">${n.g.name}</button>` : '') + (lod === 2 ? `<i>›</i><button data-c="${n.id}">玩法和更新</button>` : ''); }
+  mg.drawImage(tc, 0, 0, 220, 130);
+  for (const r of regs) { const [x, y] = POS[r.id]; mg.fillStyle = r.g.bg; mg.fillRect(x / WW * 220 - 4, y / WH * 130 - 4, 8, 8); }
+  mg.strokeStyle = '#e8452c'; mg.lineWidth = 2; mg.strokeRect(vx0 / WW * 220, vy0 / WH * 130, (vx1 - vx0) / WW * 220, (vy1 - vy0) / WH * 130);
+  requestAnimationFrame(frame);
+}
+cam.s = fitS() * 0.7; overview();
+addEventListener('resize', () => { if (lodOf(tgt.s) === 0) overview(); });
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

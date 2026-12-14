@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游戏架 · 游戏岛原型</title>
+<meta name="claude:search" content="一个可以开车逛的网页游戏大厅原型：首页是一座低多边形像素风小岛，五个游戏各是岛上的一处地标，开着小车靠近就弹出游戏卡片，按回车开始。左侧列表点一下小车会自己开过去。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14202a;--paper:#fffdf7;--acc:#ff5a3c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#2b8aa3;font:16px/1.5 'Noto Sans SC',sans-serif;color:var(--ink)}
+#gl{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block;touch-action:none}
+.lbl{position:fixed;left:0;top:0;transform:translate(-50%,-100%);pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;transition:opacity .3s}
+.lbl b{background:var(--paper);padding:4px 12px;border-radius:999px;font-size:15px;font-weight:900;box-shadow:0 3px 0 rgba(0,0,0,.25);white-space:nowrap}
+.lbl small{font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.lbl i{width:2px;height:14px;background:var(--paper)}
+.lbl.on b{background:var(--acc);color:#fff}
+header{position:fixed;left:16px;right:16px;top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}
+.logo{pointer-events:auto;display:flex;align-items:center;gap:10px;background:var(--paper);padding:8px 16px 8px 8px;border-radius:999px;font-weight:900;font-size:18px;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.logo i{width:30px;height:30px;border-radius:50%;background:var(--acc);display:grid;place-items:center}
+.tools{pointer-events:auto;display:flex;gap:8px}
+.tools button,.list button,.card button{font:700 14px 'Noto Sans SC',sans-serif;border:0;cursor:pointer;color:var(--ink)}
+.tools button{background:var(--paper);border-radius:999px;padding:10px 16px;min-height:44px;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.list{position:fixed;left:16px;top:84px;width:230px;background:var(--paper);border-radius:18px;padding:12px;box-shadow:0 6px 0 rgba(0,0,0,.18);display:flex;flex-direction:column;gap:4px}
+.list h2{margin:2px 8px 6px;font-size:13px;font-weight:700;color:#5b6670}
+.list button{display:flex;align-items:center;gap:10px;background:none;border-radius:12px;padding:10px;min-height:44px;text-align:left;font-size:15px}
+.list button:hover{background:#f1ede2}
+.list button[aria-current=true]{background:var(--ink);color:#fff}
+.list button span{width:12px;height:12px;border-radius:4px;flex:none}
+.list button em{margin-left:auto;font-style:normal;font-size:12px;font-weight:500;opacity:.7}
+.card{position:fixed;right:16px;top:84px;width:360px;background:var(--paper);border-radius:22px;overflow:hidden;box-shadow:0 8px 0 rgba(0,0,0,.2);transition:transform .45s cubic-bezier(.2,.9,.2,1.2),opacity .3s}
+.card.off{transform:translateX(30px) scale(.96);opacity:0;pointer-events:none}
+.card .pic{position:relative;aspect-ratio:16/9;background:#ddd}
+.card .pic canvas,.card .pic img{width:100%;height:100%;object-fit:cover;display:block;image-rendering:pixelated}
+.card .pic span{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+.card .bd{padding:18px 20px 20px;display:flex;flex-direction:column;gap:10px}
+.card h3{margin:0;font-size:30px;line-height:1.1;font-weight:900}
+.card .tg{font-weight:700;color:var(--acc)}
+.card p{margin:0;font-size:15px;color:#3d4852}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{font-size:12px;font-weight:700;background:#efe9da;padding:3px 10px;border-radius:999px}
+.keys{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:#3d4852}
+kbd{font:700 11px 'Space Grotesk','Noto Sans SC';border:1.5px solid #9aa3ab;border-bottom-width:3px;border-radius:5px;padding:1px 6px;margin-right:4px;color:var(--ink)}
+.card .go{background:var(--acc);color:#fff;border-radius:14px;padding:14px;font-size:17px;min-height:50px;box-shadow:0 4px 0 #b8371f;display:flex;justify-content:center;gap:10px;align-items:center}
+.card .go kbd{border-color:#fff;color:#fff}
+.hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(20,32,42,.82);color:#fff;border-radius:999px;padding:10px 18px;font-size:14px;display:flex;gap:14px;align-items:center;white-space:nowrap}
+.hint kbd{border-color:#fff;color:#fff}
+.boot{position:fixed;inset:0;background:var(--ink);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:9;text-align:center;padding:24px}
+.boot.on{display:flex;animation:iris .6s ease-out}
+@keyframes iris{from{clip-path:circle(0% at 50% 50%)}to{clip-path:circle(75% at 50% 50%)}}
+.boot h2{margin:0;font-size:44px;font-weight:900}
+.boot button{font:700 16px 'Noto Sans SC';background:#fff;color:var(--ink);border:0;border-radius:999px;padding:12px 24px;min-height:44px;cursor:pointer}
+.err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#fff;font-size:18px;padding:24px;text-align:center}
+@media(max-width:860px){
+.list{top:auto;bottom:12px;left:12px;right:12px;width:auto;flex-direction:row;overflow-x:auto;padding:8px;border-radius:16px}
+.list h2{display:none}.list button{flex:none}.list button em{display:none}
+.card{left:12px;right:12px;top:auto;bottom:84px;width:auto}
+.card .pic{display:none}.card p,.keys{display:none}
+.hint{display:none}.tools .px{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="游戏岛：五个游戏地标的三维小岛"></canvas>
+<div id="labels"></div>
+<header>
+<div class="logo"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true"><path d="M3 17l5-9 4 6 3-4 6 7z"></path></svg></i>我的游戏岛</div>
+<div class="tools"><button class="px" id="px">像素档 3</button><button id="ov">看全岛</button></div>
+</header>
+<nav class="list" id="list" aria-label="游戏"><h2>五个游戏 · 点一下开过去</h2></nav>
+<aside class="card off" id="card" aria-live="polite">
+<div class="pic" id="pic"></div>
+<div class="bd">
+<div class="chips" id="chips"></div>
+<h3 id="cn"></h3>
+<div class="tg" id="ct"></div>
+<p id="cd"></p>
+<div class="keys" id="ck"></div>
+<button class="go" id="go">开始游戏 <kbd>Enter</kbd></button>
+</div>
+</aside>
+<div class="hint"><span><kbd>W A S D</kbd>开车</span><span><kbd>点地面</kbd>自动开过去</span><span><kbd>Enter</kbd>进游戏</span><span><kbd>P</kbd>像素档</span></div>
+<div class="boot" id="boot" role="dialog" aria-modal="true" aria-labelledby="bt"><h2 id="bt"></h2><p id="bp"></p><button id="back">回到岛上（Esc）</button></div>
+<div class="err" id="err">这台设备不支持 WebGL，下方列表仍可直接进入游戏。</div>
+<script src="games.js"></script>
+<script type="module">
+import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
+{
+const G = window.GAMES, $ = id => document.getElementById(id);
+const canvas = $('gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); } catch (e) { $('err').style.display = 'flex'; }
+let PX = 3;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap;
+renderer.setClearColor(0x2b8aa3);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x2b8aa3, 180, 320);
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
+const OFF = new THREE.Vector3(60, 80, 60);
+scene.add(new THREE.HemisphereLight(0xfff4dc, 0x4a6a7a, 1.1));
+const sun = new THREE.DirectionalLight(0xffe7c2, 2.2);
+sun.position.set(-50, 90, 30); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 300 });
+sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
+
+const M = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+function box(w, h, d, c, x, y, z, parent = scene) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
+function cyl(rt, rb, h, c, x, y, z, seg = 8, parent = scene) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), M(c)); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
+
+// 海和岛
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), M(0x2b8aa3)); sea.rotation.x = -Math.PI / 2; sea.position.y = -0.6; sea.receiveShadow = true; scene.add(sea);
+const islandR = a => 56 + 5 * Math.sin(3 * a) + 3.5 * Math.cos(5 * a + 1);
+function shape(extra) { const s = new THREE.Shape(); for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2, r = islandR(a) + extra; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? s.lineTo(x, y) : s.moveTo(x, y); } return s; }
+for (const [ex, c, y] of [[7, 0x79c3c9, -0.55], [4, 0xe9d7a2, -0.2], [0, 0x7fbf5a, 0]]) {
+  const g = new THREE.ExtrudeGeometry(shape(ex), { depth: 1, bevelEnabled: false });
+  const m = new THREE.Mesh(g, M(c)); m.rotation.x = -Math.PI / 2; m.position.y = y - 1; m.receiveShadow = true; scene.add(m);
+}
+// 树和石头
+const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const ZONES = [
+  { id: 'naval', p: [36, 0, 4] }, { id: 'race', p: [0, 0, -34] }, { id: 'critter', p: [-36, 0, 2] },
+  { id: 'town', p: [-16, 0, 34] }, { id: 'rts', p: [22, 0, 30] }
+];
+for (let i = 0; i < 90; i++) {
+  const a = rnd() * Math.PI * 2, r = 8 + rnd() * (islandR(a) - 12), x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (ZONES.some(zn => Math.hypot(zn.p[0] - x, zn.p[2] - z) < 15) || Math.hypot(x, z) < 8) continue;
+  const s = 0.8 + rnd() * 0.8;
+  cyl(0.3 * s, 0.4 * s, 1.4 * s, 0x6b4a2e, x, 0, z, 5);
+  const top = new THREE.Mesh(new THREE.ConeGeometry(1.7 * s, 3.6 * s, 6), M(rnd() > 0.5 ? 0x3f8a3c : 0x2f7034)); top.position.set(x, 1.4 * s + 1.6 * s, z); top.castShadow = true; scene.add(top);
+}
+// 地标
+const anim = [];
+function pad(z, color) { const m = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 0.2, 24), M(color)); m.position.set(z.p[0], 0.1, z.p[2]); m.receiveShadow = true; scene.add(m); z.pad = m; }
+ZONES.forEach(z => { z.g = G.find(g => g.id === z.id); pad(z, new THREE.Color(z.g.bg).lerp(new THREE.Color(0xffffff), 0.35)); });
+{ // 海战：码头 + 战舰
+  const [x, , z] = ZONES[0].p;
+  box(14, 0.6, 4, 0x8a6a4a, x + 12, 0, z); box(2, 4, 2, 0xb9b2a0, x - 2, 0, z - 6); box(5, 3, 4, 0x9a8f7c, x - 3, 0, z + 5);
+  const ship = new THREE.Group(); scene.add(ship); ship.position.set(x + 25, -0.4, z - 2);
+  box(18, 2, 4.4, 0x5d6670, 0, 0, 0, ship); box(6, 2, 3, 0xc9c2b0, -1, 2, 0, ship); box(2, 3, 1.4, 0x6c6c6c, -1, 4, 0, ship);
+  for (const ox of [5, 7.5, -6]) { cyl(1.1, 1.1, 0.8, 0x4a525a, ox, 2, 0, 8, ship); box(3, 0.4, 0.4, 0x30363c, ox + 1.4, 2.3, 0, ship); }
+  anim.push(t => { ship.position.y = -0.4 + Math.sin(t * 1.4) * 0.2; ship.rotation.z = Math.sin(t * 1.1) * 0.03; });
+}
+{ // 赛车：椭圆赛道 + 小车
+  const [x, , z] = ZONES[1].p;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(6.5, 9.5, 40), M(0x4a4a55)); ring.rotation.x = -Math.PI / 2; ring.scale.set(1.5, 1, 1); ring.position.set(x, 0.25, z); ring.receiveShadow = true; scene.add(ring);
+  for (let k = 0; k < 6; k++) box(0.5, 0.1, 3, k % 2 ? 0xffffff : 0x111111, x + 12 + 0, 0.25, z - 0.7 + 0, scene).position.x = x + (k - 2.5) * 0.5 + 12 - 0.5;
+  box(1, 3, 1, 0xd33a2c, x - 2, 0, z - 13); box(8, 0.5, 1, 0xd33a2c, x - 2, 3, z - 13);
+  const cars = [0xff4d4d, 0xffd23f, 0x3fa7ff].map((c, i) => { const g = new THREE.Group(); scene.add(g); box(2.2, 0.8, 1.1, c, 0, 0.3, 0, g); box(1, 0.6, 0.9, 0x222222, -0.2, 1.1, 0, g); return g; });
+  anim.push(t => cars.forEach((g, i) => { const a = t * (0.6 + i * 0.07) + i * 2; const px = x + Math.cos(a) * 12, pz = z + Math.sin(a) * 8; g.position.set(px, 0, pz); g.rotation.y = -a - Math.PI / 2; }));
+}
+{ // 流水线：粉色厂房 + 传送带 + 小动物
+  const [x, , z] = ZONES[2].p;
+  box(8, 5, 7, 0xffb3cc, x - 3, 0, z - 2); box(8.6, 1, 7.6, 0xff8fb1, x - 3, 5, z - 2); cyl(0.8, 0.8, 3, 0xfff1c9, x - 5, 6, z - 4);
+  box(12, 0.8, 2, 0xb9a6d8, x + 4, 0, z + 4);
+  const items = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), M(i % 2 ? 0xffffff : 0xff7aa8)); m.castShadow = true; scene.add(m); return m; });
+  const critter = new THREE.Group(); scene.add(critter); critter.position.set(x + 4, 0, z + 7);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), M(0xfffaf0)); body.position.y = 1.5; body.castShadow = true; critter.add(body);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), M(0xfffaf0)); e.position.set(s * 0.9, 2.9, 0); critter.add(e); const eye = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 4), M(0x3a1f2b)); eye.position.set(s * 0.5, 1.8, 1.35); critter.add(eye); }
+  anim.push(t => { items.forEach((m, i) => { const u = ((t * 0.25 + i / 4) % 1); m.position.set(x - 2 + u * 12, 1.3 + Math.abs(Math.sin(t * 6 + i)) * 0.3, z + 4); }); critter.position.y = Math.abs(Math.sin(t * 3)) * 0.8; critter.scale.set(1 + Math.sin(t * 6) * 0.04, 1 - Math.sin(t * 6) * 0.04, 1); });
+}
+{ // 小镇：房子 + 路
+  const [x, , z] = ZONES[3].p;
+  box(22, 0.08, 3, 0x4d4b5c, x, 0.2, z);
+  [[-6, -5, 0xb0563f], [1, -5, 0x4f7d6a], [7, -5, 0x5b5f7a], [-4, 5, 0x4f7d6a], [4, 5, 0xb0563f]].forEach(([dx, dz, c]) => {
+    box(4, 3, 4, 0xefe7da, x + dx, 0, z + dz);
+    const r = new THREE.Mesh(new THREE.ConeGeometry(3.3, 2.2, 4), M(c)); r.rotation.y = Math.PI / 4; r.position.set(x + dx, 4.1, z + dz); r.castShadow = true; scene.add(r);
+  });
+  const car = new THREE.Group(); scene.add(car); box(2, 0.9, 1.1, 0xff8a3d, 0, 0.3, 0, car); box(1, 0.6, 1, 0x333344, 0, 1.2, 0, car);
+  anim.push(t => { car.position.set(x - 10 + ((t * 4) % 20), 0, z + 0.7); });
+}
+{ // 三国：城墙 + 两军
+  const [x, , z] = ZONES[4].p;
+  const wc = 0x8a7a68;
+  box(14, 2.5, 1, wc, x, 0, z - 6); box(14, 2.5, 1, wc, x, 0, z + 6); box(1, 2.5, 13, wc, x - 7, 0, z); box(1, 2.5, 13, wc, x + 7, 0, z);
+  for (const [dx, dz] of [[-7, -6], [7, -6], [-7, 6], [7, 6]]) box(2, 4, 2, 0x6f6050, x + dx, 0, z + dz);
+  box(5, 2, 4, 0xa8432f, x, 0, z); const roof = new THREE.Mesh(new THREE.ConeGeometry(4, 1.6, 4), M(0x3b3b3b)); roof.rotation.y = Math.PI / 4; roof.position.set(x, 2.8, z); scene.add(roof);
+  const mk = c => { const g = new THREE.Group(); scene.add(g); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) box(0.5, 0.9, 0.5, c, i * 0.9, 0, j * 0.9, g); return g; };
+  const red = mk(0xc0392b), blue = mk(0x2c5aa0);
+  anim.push(t => { const s = Math.sin(t * 0.5) * 3; red.position.set(x - 4 + s, 0, z + 9); blue.position.set(x + 2 - s, 0, z + 9); });
+}
+
+// 玩家小车
+const car = new THREE.Group(); scene.add(car);
+box(2.6, 1, 1.5, 0xff5a3c, 0, 0.4, 0, car); box(1.3, 0.8, 1.3, 0xfff1dc, -0.2, 1.4, 0, car);
+for (const [dx, dz] of [[0.9, 0.8], [0.9, -0.8], [-0.9, 0.8], [-0.9, -0.8]]) cyl(0.4, 0.4, 0.3, 0x222222, dx, 0.1, dz, 8, car).rotation.x = Math.PI / 2;
+const st = { x: 0, z: 0, a: -Math.PI / 4, v: 0, target: null };
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+// 标签、列表、卡片
+$('labels').innerHTML = ZONES.map(z => `<div class="lbl" id="l-${z.id}"><b>${z.g.name}</b><small>${z.g.status}</small><i></i></div>`).join('');
+$('list').insertAdjacentHTML('beforeend', ZONES.map((z, i) => `<button data-i="${i}"><span style="background:${z.g.bg}"></span>${z.g.name}<em>${z.g.genre.split(' ')[0]}</em></button>`).join(''));
+const btns = [...$('list').querySelectorAll('button')];
+btns.forEach(b => b.addEventListener('click', () => { const z = ZONES[+b.dataset.i]; st.target = [z.p[0] - 6, z.p[2] + 8]; overview = false; }));
+let active = null, booting = false, overview = true, introT = 0;
+const live = document.createElement('canvas');
+function showCard(z) {
+  active = z; btns.forEach((b, i) => b.setAttribute('aria-current', ZONES[i] === z));
+  document.querySelectorAll('.lbl').forEach(l => l.classList.toggle('on', z && l.id === 'l-' + z.id));
+  if (!z) { $('card').classList.add('off'); return; }
+  const g = z.g;
+  $('pic').innerHTML = ''; $('pic').append(live); $('pic').insertAdjacentHTML('beforeend', '<span>实时预览</span>');
+  $('chips').innerHTML = [g.status, g.genre, ...g.plat].map(s => `<span>${s}</span>`).join('');
+  $('cn').textContent = g.name; $('ct').textContent = g.tag; $('cd').textContent = g.desc;
+  $('ck').innerHTML = g.keys.map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('');
+  $('card').classList.remove('off');
+}
+function start() { if (!active || booting) return; booting = true; $('bt').textContent = active.g.name; $('bp').textContent = '正式版这里会直接打开「' + active.g.name + '」'; $('boot').classList.add('on'); $('back').focus(); }
+function back() { booting = false; $('boot').classList.remove('on'); }
+$('go').addEventListener('click', start); $('back').addEventListener('click', back);
+addEventListener('keydown', e => { if (e.key === 'Enter') start(); if (e.key === 'Escape') back(); if (e.key.toLowerCase() === 'p') setPx(PX % 4 + 1); });
+$('ov').addEventListener('click', () => { overview = !overview; $('ov').textContent = overview ? '回到小车' : '看全岛'; });
+function setPx(n) { PX = n; $('px').textContent = '像素档 ' + n; resize(); }
+$('px').addEventListener('click', () => setPx(PX % 4 + 1));
+
+// 点地面 → 自动开过去
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+canvas.addEventListener('pointerdown', e => {
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
+  if (ray.ray.intersectPlane(groundPlane, hit)) { st.target = [hit.x, hit.z]; overview = false; $('ov').textContent = '看全岛'; }
+});
+
+let view = 60;
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(1); renderer.setSize(Math.ceil(w / PX), Math.ceil(h / PX), false);
+  live.width = 320; live.height = 180;
+}
+addEventListener('resize', resize); resize();
+const tgt = new THREE.Vector3(), camPos = new THREE.Vector3(0, 0, 0);
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+  // 驾驶
+  let thr = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), steer = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0);
+  if (thr || steer) st.target = null;
+  if (st.target) {
+    const dx = st.target[0] - st.x, dz = st.target[1] - st.z, d = Math.hypot(dx, dz);
+    if (d < 2) st.target = null; else { const want = Math.atan2(-dz, dx); let da = want - st.a; da = Math.atan2(Math.sin(da), Math.cos(da)); steer = Math.max(-1, Math.min(1, da * 2)); thr = d > 6 ? 1 : 0.5; }
+  }
+  st.v += thr * 38 * dt; st.v *= Math.pow(0.12, dt); st.a += steer * dt * 2.4 * Math.min(1, Math.abs(st.v) / 6) * Math.sign(st.v || 1);
+  st.x += Math.cos(st.a) * st.v * dt; st.z -= Math.sin(st.a) * st.v * dt;
+  const ang = Math.atan2(st.z, st.x), lim = islandR(ang) + 2, r = Math.hypot(st.x, st.z);
+  if (r > lim) { st.x *= lim / r; st.z *= lim / r; st.v *= 0.5; }
+  car.position.set(st.x, Math.abs(st.v) > 3 ? Math.abs(Math.sin(t * 20)) * 0.12 : 0, st.z); car.rotation.y = st.a;
+  anim.forEach(f => f(t));
+  // 最近的地标
+  let near = null, nd = 1e9; for (const z of ZONES) { const d = Math.hypot(z.p[0] - st.x, z.p[2] - st.z); if (d < nd) { nd = d; near = z; } }
+  const now_ = nd < 16 ? near : null; if (now_ !== active) showCard(now_);
+  if (active) drawSim(live, active.id, t, 3);
+  // 相机：开场从全岛推近
+  introT = Math.min(1, introT + dt * 0.35);
+  const wantView = overview ? 60 : 30, wantPos = overview ? new THREE.Vector3(0, 0, 0) : car.position;
+  view += (wantView - view) * Math.min(1, dt * 2.5); camPos.lerp(wantPos, Math.min(1, dt * 3));
+  if (overview && introT >= 1 && !st._introDone) { st._introDone = true; overview = false; }
+  const asp = innerWidth / innerHeight; if (asp < 1) view = Math.max(view, wantView * 0.75 / asp); cam.left = -view * asp; cam.right = view * asp; cam.top = view; cam.bottom = -view; cam.updateProjectionMatrix();
+  cam.position.copy(camPos).add(OFF); cam.lookAt(camPos);
+  renderer.render(scene, cam);
+  // DOM 标签跟着地标
+  for (const z of ZONES) {
+    tgt.set(z.p[0], 11, z.p[2]).project(cam);
+    const el = $('l-' + z.id); el.style.left = ((tgt.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - tgt.y) / 2 * innerHeight) + 'px'; el.style.opacity = Math.abs(tgt.x) < 0.95 && Math.abs(tgt.y) < 0.95 ? 1 : 0;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
