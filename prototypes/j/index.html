@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>J · 工作室的电脑</title>
+<meta name="claude:search" content="游戏工作室首页原型：整个网站是一台工作室自己的电脑。开机画面是工作室 logo，进桌面后每个游戏是一个图标，点一下弹出窗口，里面是游戏正在运行的像素画面和开始按钮；窗口能拖、能叠，任务栏开始菜单就是工作室 logo。顶部可切换四个工作室名字候选。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+body{font:400 14px/1.5 "Noto Sans SC",system-ui,sans-serif;color:#1d1a2f;background:#000;user-select:none}
+.px{image-rendering:pixelated}
+/* 开机 */
+#boot{position:fixed;inset:0;background:#000;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:#fff;transition:opacity .5s;cursor:pointer}
+#boot canvas{width:120px;height:120px;transform:scale(.2);opacity:0;transition:transform .7s cubic-bezier(.2,1.6,.4,1),opacity .3s}
+#boot.go canvas{transform:scale(1);opacity:1}
+#boot .nm{font:900 26px "Noto Sans SC";opacity:0;transition:opacity .4s .5s}#boot.go .nm{opacity:1}
+#boot .os{font:400 10px "Press Start 2P";opacity:.6;margin-top:-14px}
+#boot .bar{width:200px;height:10px;border:2px solid #fff;padding:2px}#boot .bar i{display:block;height:100%;width:0;background:#fff;transition:width 1.4s steps(12)}
+#boot.go .bar i{width:100%}
+#boot small{opacity:.4}
+/* 桌面 */
+#desk{position:fixed;inset:0 0 44px 0;background:var(--bg);overflow:hidden;transition:background .5s}
+#wall{position:absolute;right:6vw;bottom:5vh;display:flex;align-items:center;gap:22px;color:var(--wink);opacity:.9;pointer-events:none}
+#wall canvas{width:min(22vw,200px);height:min(22vw,200px)}
+#wall b{display:block;font:900 clamp(30px,4.4vw,60px)/1.05 "Noto Sans SC"}#wall i{display:block;font:400 clamp(9px,1vw,13px)/2 "Press Start 2P";font-style:normal;opacity:.7}
+#wall em{display:block;font-style:normal;opacity:.75;font-size:15px}
+#tile{position:absolute;inset:0;opacity:.07;background-size:64px 64px;pointer-events:none}
+#icons{position:absolute;left:14px;top:66px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,104px);gap:4px 6px;height:calc(100% - 80px)}
+.ic{width:96px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:10px;cursor:pointer;color:var(--wink);text-align:center;font-weight:700;font-size:13px;line-height:1.25}
+.ic:hover{background:rgba(255,255,255,.22)}.ic:active{transform:scale(.95)}
+.ic canvas{object-fit:cover;width:60px;height:60px;border-radius:12px;border:3px solid #1d1a2f;box-shadow:0 3px 0 #1d1a2f;background:#fff}
+.ic .doc{width:60px;height:60px;display:grid;place-items:center;border-radius:12px;border:3px solid #1d1a2f;box-shadow:0 3px 0 #1d1a2f;background:#fff;font-size:30px}
+.ic .new{font:400 8px "Press Start 2P";background:#ff4d6d;color:#fff;padding:2px 4px;border-radius:4px;position:relative;top:-70px;left:28px;height:0;overflow:visible;line-height:1}
+/* 窗口 */
+.win{position:absolute;background:#fff;border:3px solid #1d1a2f;border-radius:12px;box-shadow:6px 6px 0 rgba(29,26,47,.9);display:flex;flex-direction:column;overflow:hidden;transform-origin:var(--ox) var(--oy);animation:pop .32s cubic-bezier(.2,1.3,.4,1)}
+@keyframes pop{from{transform:scale(.15);opacity:0}}
+.win.closing{animation:shut .2s forwards}@keyframes shut{to{transform:scale(.2);opacity:0}}
+.tb{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:var(--wc);color:var(--wci);font-weight:900;cursor:grab;border-bottom:3px solid #1d1a2f}
+.tb:active{cursor:grabbing}.tb canvas{width:18px;height:18px}.tb span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb button{all:unset;cursor:pointer;width:22px;height:22px;display:grid;place-items:center;background:#fff;color:#1d1a2f;border:2px solid #1d1a2f;border-radius:6px;font:900 12px sans-serif}
+.tb button:hover{background:#ff4d6d;color:#fff}
+.body{display:flex;gap:0;flex:1;min-height:0}
+.scr{flex:none;position:relative;background:#000}.scr canvas{display:block;width:100%;height:100%}
+.scr .live{position:absolute;left:8px;top:8px;font:400 8px "Press Start 2P";color:#fff;background:#ff3b3b;padding:3px 5px;border-radius:3px}
+.side{padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.side h3{margin:0;font:900 20px/1.2 "Noto Sans SC"}.side p{margin:0;color:#555;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}.chips span{font-size:11px;padding:1px 7px;border-radius:99px;background:#f0eee8}
+.keys{font-size:12px;color:#555}.keys kbd{font:700 11px "Noto Sans SC";background:#f0eee8;border:1px solid #ddd;border-bottom-width:2px;border-radius:5px;padding:0 5px;margin-right:3px}
+.go{all:unset;cursor:pointer;margin-top:auto;text-align:center;padding:9px;border-radius:10px;border:3px solid #1d1a2f;box-shadow:0 3px 0 #1d1a2f;font:900 16px "Noto Sans SC"}
+.go:active{transform:translateY(3px);box-shadow:none}
+.txt{padding:16px 18px;font-size:14px;line-height:1.8;overflow:auto}
+.txt h2{margin:0 0 6px;display:flex;align-items:center;gap:10px;font:900 22px "Noto Sans SC"}.txt h2 canvas{width:44px;height:44px}
+.log div{display:flex;gap:10px;padding:5px 0;border-bottom:1px dashed #ddd}.log b{font:400 9px/2 "Press Start 2P";color:#888;flex:none}
+/* 任务栏 */
+#bar{position:fixed;left:0;right:0;bottom:0;height:44px;background:#1d1a2f;color:#fff;display:flex;align-items:center;gap:6px;padding:0 6px;z-index:50}
+#start{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:4px 12px 4px 6px;border-radius:8px;font:900 15px "Noto Sans SC";background:var(--bg);color:var(--wink);height:32px;box-sizing:border-box}
+#start canvas{width:24px;height:24px}
+#tasks{display:flex;gap:4px;flex:1;overflow:hidden}
+#tasks button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:7px;background:rgba(255,255,255,.08);font-size:13px;font-weight:700;max-width:160px;white-space:nowrap;overflow:hidden}
+#tasks button.on{background:rgba(255,255,255,.24)}#tasks button i{width:8px;height:8px;border-radius:2px;flex:none}
+#clock{font:400 10px "Press Start 2P";opacity:.8;padding:0 8px}
+#menu{position:fixed;left:6px;bottom:50px;width:270px;background:#fff;border:3px solid #1d1a2f;border-radius:12px;box-shadow:6px 6px 0 rgba(29,26,47,.9);z-index:60;overflow:hidden;display:none}
+#menu.on{display:block;animation:pop .2s}
+#menu .hd{display:flex;align-items:center;gap:10px;padding:14px;background:var(--bg);color:var(--wink)}#menu .hd canvas{width:44px;height:44px}
+#menu .hd b{display:block;font:900 18px "Noto Sans SC"}#menu .hd i{font:400 8px "Press Start 2P";font-style:normal;opacity:.7}
+#menu button{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:8px 14px;font-weight:700}
+#menu button:hover{background:#f0eee8}#menu button canvas{object-fit:cover;width:28px;height:28px;border-radius:6px}
+#hint{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);background:#1d1a2f;color:#fff;padding:7px 14px;border-radius:99px;font-weight:700;font-size:13px;z-index:40;pointer-events:none;transition:opacity .6s}
+.toast{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);background:#1d1a2f;color:#fff;padding:14px 20px;border-radius:12px;font-weight:700;z-index:99;opacity:0;transition:.25s;pointer-events:none}.toast.on{opacity:1}
+@media (max-width:700px){
+  #icons{grid-auto-flow:row;grid-template-columns:repeat(4,1fr);grid-template-rows:none;height:auto;right:10px;top:60px;gap:6px}
+  .ic{width:auto}.ic canvas,.ic .doc{width:54px;height:54px}
+  .win{left:6px!important;right:6px;top:56px!important;width:auto!important;bottom:6px;height:auto!important}
+  .body{flex-direction:column}.scr{width:100%!important;height:auto!important;aspect-ratio:16/9}
+  #wall{right:auto;left:50%;transform:translateX(-50%);bottom:4vh;flex-direction:column;text-align:center;gap:8px}#wall canvas{width:110px;height:110px}
+  #clock{display:none}#hint{display:none}
+}
+</style></head><body>
+<div id="boot"><span id="bootLogo"></span><div class="nm" id="bootName"></div><div class="os" id="bootOs"></div><div class="bar"><i></i></div><small>点一下跳过</small></div>
+<div id="desk"><div id="tile"></div><div id="wall"><span id="wallLogo"></span><div><b id="wallName"></b><i id="wallEn"></i><em id="wallTag"></em></div></div><div id="icons"></div></div>
+<div id="bar"><button id="start"><span id="startLogo"></span><span id="startName"></span></button><div id="tasks"></div><div id="clock"></div></div>
+<div id="menu"></div>
+<div id="hint">点一下桌面上的游戏图标，就打开它</div>
+<div class="toast" id="toast"></div>
+<script src="games.js"></script>
+<script src="brand.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const desk = $('desk'); let brand, z = 10; const wins = new Map();
+const isMob = () => innerWidth <= 700;
+function lum(h) { const n = parseInt(h.slice(1), 16); return ((n >> 16 & 255) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) / 255; }
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), 1400); }
+function rep(id, c) { c.id = id; const o = $(id); if (o) o.replaceWith(c); }
+
+// 图标：游戏图标是 1:1 的实时小画面
+const DOCS = [
+  { id: 'about', label: '关于我们.txt', emoji: '📄' },
+  { id: 'log', label: '更新日志', emoji: '🗒️' }
+];
+const iconCvs = [];
+function buildIcons() {
+  const box = $('icons'); box.innerHTML = '';
+  GAMES.forEach((g, i) => {
+    const d = document.createElement('div'); d.className = 'ic'; d.dataset.id = g.id;
+    const c = document.createElement('canvas'); c.width = 192; c.height = 108; c.className = "px"; iconCvs.push([c, g.id]);
+    d.appendChild(c); d.insertAdjacentHTML('beforeend', (g.updated === '12-14' ? '<span class=new>NEW</span>' : '') + `<span>${g.name}</span>`);
+    d.onclick = () => openGame(g.id, d); box.appendChild(d);
+  });
+  DOCS.forEach(o => {
+    const d = document.createElement('div'); d.className = 'ic'; d.innerHTML = `<div class=doc>${o.emoji}</div><span>${o.label}</span>`;
+    d.onclick = () => openDoc(o.id, d); box.appendChild(d);
+  });
+}
+
+function makeWin(key, title, color, ink, w, h, from) {
+  if (wins.has(key)) { focus(key); return null; }
+  const el = document.createElement('div'); el.className = 'win';
+  const n = wins.size, dw = desk.clientWidth, dh = desk.clientHeight;
+  const x = Math.min(dw - w - 10, 140 + (dw - w - 140) * .35 + n * 34), y = Math.max(10, Math.min(dh - h - 10, 50 + n * 30));
+  el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;--wc:${color};--wci:${ink}`;
+  if (from) { const r = from.getBoundingClientRect(); el.style.setProperty('--ox', (r.left + r.width / 2 - x) + 'px'); el.style.setProperty('--oy', (r.top + r.height / 2 - y) + 'px'); }
+  el.innerHTML = `<div class=tb><span>${title}</span><button title=关闭>✕</button></div>`;
+  el.querySelector('.tb').prepend(brandLogo(36, { res: 16 }));
+  el.querySelector('.tb button').onclick = e => { e.stopPropagation(); closeWin(key); };
+  el.onpointerdown = () => focus(key);
+  drag(el, el.querySelector('.tb'));
+  desk.appendChild(el);
+  const tk = document.createElement('button'); tk.innerHTML = `<i style="background:${color}"></i>${title}`; tk.onclick = () => focus(key); $('tasks').appendChild(tk);
+  wins.set(key, { el, tk }); focus(key); $('hint').style.opacity = 0;
+  return el;
+}
+function focus(key) { wins.forEach((w, k) => w.tk.classList.toggle('on', k === key)); const w = wins.get(key); if (w) w.el.style.zIndex = ++z; }
+function closeWin(key) { const w = wins.get(key); if (!w) return; w.el.classList.add('closing'); w.tk.remove(); wins.delete(key); setTimeout(() => w.el.remove(), 200); }
+function drag(el, handle) {
+  handle.onpointerdown = e => {
+    if (e.target.tagName === 'BUTTON' || isMob()) return; focus([...wins].find(([k, w]) => w.el === el)[0]);
+    const sx = e.clientX - el.offsetLeft, sy = e.clientY - el.offsetTop; handle.setPointerCapture(e.pointerId);
+    handle.onpointermove = m => { el.style.left = Math.max(-el.offsetWidth + 80, Math.min(innerWidth - 80, m.clientX - sx)) + 'px'; el.style.top = Math.max(0, Math.min(innerHeight - 90, m.clientY - sy)) + 'px'; };
+    handle.onpointerup = () => { handle.onpointermove = null; };
+  };
+}
+
+const liveCvs = [];
+function openGame(id, from) {
+  const g = GAMES.find(x => x.id === id);
+  const sw = Math.min(520, desk.clientWidth - 330), sh = Math.round(sw * 9 / 16);
+  const el = makeWin(id, g.name, g.accent, '#1d1a2f', sw + 250, sh + 44, from); if (!el) return;
+  const body = document.createElement('div'); body.className = 'body';
+  body.innerHTML = `<div class=scr style="width:${sw}px;height:${sh}px"><canvas class=px></canvas><span class=live>LIVE</span></div>
+    <div class=side><h3>${g.name}</h3><div class=chips>${[g.status, g.genre, ...g.plat].map(s => `<span>${s}</span>`).join('')}</div><p>${g.tag}。${g.desc}</p>
+    <div class=keys>${g.keys.map(k => `<kbd>${k[0]}</kbd>${k[1]}`).join('　')}</div>
+    <button class=go style="background:${g.accent};color:${g.accInk || '#1d1a2f'}">开始玩 ▶</button></div>`;
+  el.appendChild(body);
+  const c = body.querySelector('canvas'); c.width = sw; c.height = sh; liveCvs.push([c, id, el]);
+  body.querySelector('.go').onclick = () => toast(`原型：这里会全屏进入「${g.name}」`);
+}
+function openDoc(id, from) {
+  const b = brand;
+  if (id === 'about') {
+    const el = makeWin('about', '关于我们.txt', b.bg, lum(b.bg) > .6 ? '#1d1a2f' : '#fff', 400, 330, from); if (!el) return;
+    el.insertAdjacentHTML('beforeend', `<div class=txt><h2><span class=al></span>${b.full}</h2><p style="margin:0 0 8px;font:400 10px 'Press Start 2P';color:#888">${b.enFull}</p>
+      <p>${b.tag ? b.tag + '。' : ''}我们做小而好玩、打开网页就能玩的游戏：${GAMES.map(g => g.name).join('、')}。</p><p style="color:#888;font-size:12px">${b.why ? '（取名理由，正式版删掉）' + b.why : ''}</p></div>`);
+    el.querySelector('.al').replaceWith(brandLogo(88, { res: 32 }));
+  } else {
+    const el = makeWin('log', '更新日志', '#ffffff', '#1d1a2f', 420, 300, from); if (!el) return;
+    el.insertAdjacentHTML('beforeend', `<div class="txt log">${GAMES.slice().sort((a, b) => b.updated.localeCompare(a.updated)).map(g => `<div><b>${g.updated}</b><span><strong>${g.name}</strong>：${g.log}</span></div>`).join('')}</div>`);
+  }
+}
+
+// 开始菜单
+$('start').onclick = e => { e.stopPropagation(); $('menu').classList.toggle('on'); };
+document.addEventListener('pointerdown', e => { if (!$('menu').contains(e.target) && e.target.closest('#start') == null) $('menu').classList.remove('on'); });
+function buildMenu() {
+  const m = $('menu'), b = brand; m.innerHTML = `<div class=hd><span class=ml></span><div><b>${b.full}</b><i>${b.enFull}</i></div></div>`;
+  m.querySelector('.ml').replaceWith(brandLogo(88, { res: 24 }));
+  GAMES.forEach(g => { const bt = document.createElement('button'); const c = document.createElement('canvas'); c.width = 96; c.height = 54; c.className = "px"; iconCvs.push([c, g.id]); bt.appendChild(c); bt.append(g.name); bt.onclick = () => { m.classList.remove('on'); openGame(g.id, $('start')); }; m.appendChild(bt); });
+  const ab = document.createElement('button'); ab.innerHTML = '<span style="width:28px;text-align:center">📄</span>关于' + b.full; ab.onclick = () => { m.classList.remove('on'); openDoc('about', $('start')); }; m.appendChild(ab);
+}
+
+// 品牌
+BRAND.on(b => {
+  brand = b; const dark = lum(b.bg) > .6;
+  document.documentElement.style.setProperty('--bg', b.bg);
+  document.documentElement.style.setProperty('--wink', dark ? '#1d1a2f' : '#ffffff');
+  rep('wallLogo', brandLogo(400, { res: 40 })); $('wallLogo').className = 'px';
+  $('wallName').textContent = b.full; $('wallEn').textContent = b.enFull; $('wallTag').textContent = b.tag;
+  rep('startLogo', brandLogo(48, { res: 16 })); $('startName').textContent = b.name;
+  rep('bootLogo', brandLogo(240, { res: 32 })); if ($('bootName')) { $('bootName').textContent = b.full; $('bootOs').textContent = b.en + ' OS'; }
+  const t = brandLogo(32, { res: 16 }); $('tile').style.backgroundImage = `url(${t.toDataURL()})`;
+  document.title = 'J · ' + b.full + ' 的电脑';
+  for (const k of [...wins.keys()]) if (k === 'about') { closeWin(k); setTimeout(() => openDoc('about'), 220); }
+  wins.forEach(w => { const old = w.el.querySelector('.tb canvas'); if (old) old.replaceWith(brandLogo(36, { res: 16 })); });
+  buildMenu();
+});
+mountBrandPicker({ top: true });
+buildIcons();
+
+// 开机
+const boot = $('boot'); let booted = false;
+function finishBoot() { if (booted) return; booted = true; boot.style.opacity = 0; setTimeout(() => boot.remove(), 500); if (!isMob()) setTimeout(() => openGame('naval', document.querySelector('.ic')), 350); }
+requestAnimationFrame(() => requestAnimationFrame(() => boot.classList.add('go')));
+boot.onclick = finishBoot; setTimeout(finishBoot, 2200);
+
+// 时钟 + 动画
+function clock() { const d = new Date(); $('clock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+clock(); setInterval(clock, 10000);
+function frame(now) {
+  const t = now / 1000;
+  for (const [c, id] of iconCvs) if (c.isConnected) { const g = c.getContext('2d'); drawSim(c, id, t, 2); }
+  for (let i = liveCvs.length - 1; i >= 0; i--) { const [c, id, el] = liveCvs[i]; if (!el.isConnected) { liveCvs.splice(i, 1); continue; } drawSim(c, id, t, 4); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>

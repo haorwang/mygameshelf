@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K · 粒子 logo 变游戏画面</title>
+<meta name="claude:search" content="游戏工作室首页原型：工作室 logo 由五千多个像素粒子组成，鼠标划过会把粒子吹散；指向某个游戏名，粒子飞起来拼成那个游戏正在运行的画面，离开又聚回 logo。底部可切换四个工作室名字候选。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--dk,#16141f);color:#fff;font:400 15px/1.5 "Noto Sans SC",system-ui,sans-serif;transition:background .6s}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.top{position:fixed;left:28px;top:22px;display:flex;align-items:center;gap:12px;z-index:5}
+.top canvas{width:40px;height:40px;image-rendering:pixelated}
+.top b{display:block;font:900 20px/1.1 "Noto Sans SC"}.top i{display:block;font:400 9px/1.8 "Press Start 2P";font-style:normal;opacity:.6}
+.info{position:fixed;left:50%;transform:translateX(-50%);text-align:center;z-index:5;pointer-events:none;width:min(720px,92vw)}
+.info h1{margin:0;font:900 clamp(26px,3.6vw,44px)/1.15 "Noto Sans SC";letter-spacing:.02em}
+.info p{margin:6px 0 0;opacity:.75}
+.info .chips{margin-top:8px;display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
+.info .chips span{font-size:12px;padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.12)}
+.info .go{pointer-events:auto;display:inline-block;margin-left:8px;padding:7px 18px;border-radius:12px;font:900 16px "Noto Sans SC";cursor:pointer;border:none;transform:translateY(0);box-shadow:0 4px 0 rgba(0,0,0,.35);transition:transform .1s}
+.info .go:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.list{position:fixed;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:6;flex-wrap:wrap;justify-content:center;width:min(980px,96vw)}
+.list button{all:unset;cursor:pointer;padding:10px 16px;border-radius:14px;font:900 17px "Noto Sans SC";color:rgba(255,255,255,.55);transition:color .2s,background .2s,transform .2s;display:flex;align-items:center;gap:8px}
+.list button i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.list button:hover,.list button.on{color:#fff;background:rgba(255,255,255,.1);transform:translateY(-2px)}
+.hint{position:fixed;right:28px;top:30px;font-size:13px;opacity:.55;z-index:5}
+.toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.9);background:#fff;color:#1d1a2f;padding:16px 22px;border-radius:14px;font-weight:700;opacity:0;transition:.25s;z-index:20;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+@media (max-width:640px){.hint{display:none}.top{left:14px;top:14px}.list button{font-size:14px;padding:8px 10px}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="top"><span id="lg"></span><div><b id="bn"></b><i id="be"></i></div></div>
+<div class="hint">鼠标划过粒子会被吹散 · 指向游戏名看它变身</div>
+<div class="info" id="info"></div>
+<div class="list" id="list"></div>
+<div class="toast" id="toast"></div>
+<script src="games.js"></script>
+<script src="brand.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+const GW = 96, GH = 54, N = GW * GH;
+let W, H, cell, ox, oy, dpr = Math.min(2, devicePixelRatio || 1);
+const px = new Float32Array(N), py = new Float32Array(N), vx = new Float32Array(N), vy = new Float32Array(N);
+const tx = new Float32Array(N), ty = new Float32Array(N), ta = new Float32Array(N), al = new Float32Array(N);
+const cr = new Float32Array(N), cg = new Float32Array(N), cb = new Float32Array(N), delay = new Float32Array(N);
+const dustX = new Float32Array(N), dustY = new Float32Array(N);
+let mode = null, logoPix = null, brand = null, lastHover = performance.now(), autoI = -1;
+const sim = document.createElement('canvas'); sim.width = GW; sim.height = GH; const sg = sim.getContext('2d', { willReadFrequently: true });
+
+function layout() {
+  W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+  const mob = W < 640;
+  const availH = H - (mob ? 330 : 320), availW = W * (mob ? .96 : .72);
+  cell = Math.max(2, mob ? Math.min(availW / GW, availH / GH) : Math.floor(Math.min(availW / GW, availH / GH)));
+  ox = Math.round((W - cell * GW) / 2); oy = Math.round(mob ? Math.max(80, (H - 330 - cell * GH) / 2 + 40) : 84);
+  $('info').style.top = (oy + cell * GH + 18) + 'px';
+  $('list').style.bottom = (mob ? 62 : 70) + 'px';
+  for (let i = 0; i < N; i++) { const a = Math.random() * 6.283, r = (.55 + Math.random() * .6) * Math.max(W, H) * .5; dustX[i] = W / 2 + Math.cos(a) * r; dustY[i] = oy + cell * GH / 2 + Math.sin(a) * r * .6; }
+  if (mode !== null) setTargets(mode, true);
+}
+function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+
+// 目标：logo（中间一块像素，其余粒子散成背景微尘）或游戏格子（全部 96×54）
+function setTargets(m, instant) {
+  const now = performance.now();
+  for (let i = 0; i < N; i++) {
+    const cx = i % GW, cy = (i / GW) | 0;
+    let on = true;
+    if (m === 'logo') { const lx = cx - (GW - GH) / 2; on = lx >= 0 && lx < GH && logoPix.data[(cy * GH + lx) * 4 + 3] > 0; }
+    if (on) { tx[i] = ox + cx * cell; ty[i] = oy + cy * cell; ta[i] = 1; }
+    else { tx[i] = dustX[i]; ty[i] = dustY[i]; ta[i] = .1; }
+    delay[i] = instant ? 0 : now + (m === 'logo' ? Math.random() * 260 : cx * 5 + Math.random() * 160);
+    if (instant) { px[i] = tx[i]; py[i] = ty[i]; }
+  }
+  if (m === 'logo') for (let i = 0; i < N; i++) {
+    const cx = i % GW, cy = (i / GW) | 0, lx = cx - (GW - GH) / 2;
+    if (lx >= 0 && lx < GH) { const k = (cy * GH + lx) * 4; if (logoPix.data[k + 3]) { LR[i] = logoPix.data[k]; LG[i] = logoPix.data[k + 1]; LB[i] = logoPix.data[k + 2]; } }
+  }
+}
+let cols = null; // 目标颜色（游戏画面每帧更新）
+const LR = new Float32Array(N), LG = new Float32Array(N), LB = new Float32Array(N);
+const tr = new Float32Array(N), tgc = new Float32Array(N), tb = new Float32Array(N);
+function show(m) {
+  if (m === mode) return; mode = m;
+  if (m !== 'logo') for (let i = 0; i < N; i++) { vx[i] += (Math.random() - .5) * 6; vy[i] -= Math.random() * 5; }
+  setTargets(m);
+  const b = brand, info = $('info');
+  if (m === 'logo') {
+    document.body.style.setProperty('--dk', b.dark);
+    info.innerHTML = `<h1>${b.full} · ${GAMES.length} 个小游戏</h1><p>${b.tag ? b.tag + '。' : ''}指向下面的游戏名，logo 会变成那个游戏正在跑的画面。</p>`;
+  } else {
+    const gm = GAMES.find(x => x.id === m);
+    document.body.style.setProperty('--dk', shade(gm.bg));
+    info.innerHTML = `<h1>${gm.name}</h1><p>${gm.tag}</p><div class=chips>${[gm.status, gm.genre, ...gm.plat].map(s => `<span>${s}</span>`).join('')}<button class=go style="background:${gm.accent};color:${gm.accInk || '#1d1a2f'}" onclick="enter('${gm.id}')">开始玩 ▶</button></div>`;
+  }
+  document.querySelectorAll('.list button').forEach(x => x.classList.toggle('on', x.dataset.id === m));
+}
+function shade(h) { const [r, gg, b] = hexRGB(h); return `rgb(${r * .22 | 0},${gg * .22 | 0},${b * .22 | 0})`; }
+function enter(id) { const gm = GAMES.find(x => x.id === id); const t = $('toast'); t.textContent = `原型：这里会进入「${gm.name}」`; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1400); }
+
+// 游戏列表
+GAMES.forEach((gm, i) => {
+  const b = document.createElement('button'); b.dataset.id = gm.id; b.innerHTML = `<i style="background:${gm.accent}"></i>${gm.name}`;
+  b.onpointerenter = e => { if (e.pointerType === 'mouse') { lastHover = performance.now(); autoI = -2; show(gm.id); } };
+  b.onclick = () => { lastHover = performance.now(); autoI = -2; if (mode === gm.id && matchMedia('(hover:hover)').matches) enter(gm.id); else if (mode === gm.id) enter(gm.id); else show(gm.id); };
+  $('list').appendChild(b);
+});
+$('list').onpointerleave = e => { if (e.pointerType === 'mouse') { lastHover = performance.now(); autoI = -1; show('logo'); } };
+
+// 品牌
+BRAND.on(b => {
+  brand = b; logoPix = brandPixels(GH, b);
+  const l = brandLogo(80, { brand: b, res: 32 }); l.id = 'lg'; $('lg').replaceWith(l);
+  $('bn').textContent = b.full; $('be').textContent = b.enFull;
+  document.title = 'K · ' + b.full;
+  if (mode === 'logo') { mode = null; for (let i = 0; i < N; i++) { vx[i] += (Math.random() - .5) * 30; vy[i] += (Math.random() - .5) * 30; } }
+  show('logo');
+});
+mountBrandPicker();
+
+let mx = -999, my = -999, mvx = 0, mvy = 0;
+addEventListener('pointermove', e => { mvx = e.clientX - mx; mvy = e.clientY - my; mx = e.clientX; my = e.clientY; });
+addEventListener('pointerleave', () => { mx = my = -999; });
+cv.addEventListener('click', () => { if (mode && mode !== 'logo') enter(mode); });
+addEventListener('resize', layout);
+layout(); setTargets('logo', true); for (let i = 0; i < N; i++) { cr[i] = LR[i]; cg[i] = LG[i]; cb[i] = LB[i]; }
+
+function frame(now) {
+  // 空闲时自动轮播：logo → 各游戏 → logo
+  if (autoI !== -2 && now - lastHover > 5000) {
+    const seq = ['logo', ...GAMES.map(x => x.id)]; autoI = (autoI + 1) % seq.length; lastHover = now - (autoI === 0 ? 0 : 1800); show(seq[autoI]);
+  }
+  const t = now / 1000;
+  if (mode && mode !== 'logo') {
+    drawSim(sim, mode, t, 1); const d = sg.getImageData(0, 0, GW, GH).data;
+    for (let i = 0; i < N; i++) { tr[i] = d[i * 4]; tgc[i] = d[i * 4 + 1]; tb[i] = d[i * 4 + 2]; }
+  } else for (let i = 0; i < N; i++) { tr[i] = LR[i]; tgc[i] = LG[i]; tb[i] = LB[i]; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const R = 70 + Math.min(80, Math.hypot(mvx, mvy) * 2), R2 = R * R; mvx *= .9; mvy *= .9;
+  const sz = Math.max(2, cell > 5 ? cell - 1 : cell + .3);
+  for (let i = 0; i < N; i++) {
+    if (now >= delay[i]) { vx[i] += (tx[i] - px[i]) * .06; vy[i] += (ty[i] - py[i]) * .06; }
+    if (ta[i] < 1) { vx[i] += Math.sin(t * .7 + i) * .03; vy[i] += Math.cos(t * .5 + i * 1.3) * .03; }
+    const dx = px[i] - mx, dy = py[i] - my, d2 = dx * dx + dy * dy;
+    if (d2 < R2 && d2 > 1) { const f = (1 - d2 / R2) * 3.2 / Math.sqrt(d2); vx[i] += dx * f + mvx * .04; vy[i] += dy * f + mvy * .04; }
+    vx[i] *= .8; vy[i] *= .8; px[i] += vx[i]; py[i] += vy[i];
+    al[i] += (ta[i] - al[i]) * .08;
+    const lerp = now >= delay[i] ? .2 : 0;
+    cr[i] += (tr[i] - cr[i]) * lerp || 0; cg[i] += (tgc[i] - cg[i]) * lerp || 0; cb[i] += (tb[i] - cb[i]) * lerp || 0;
+    if (al[i] < .02) continue;
+    const r = ta[i] < 1 ? 255 : cr[i], gg = ta[i] < 1 ? 255 : cg[i], b = ta[i] < 1 ? 255 : cb[i];
+    g.globalAlpha = al[i]; g.fillStyle = `rgb(${r | 0},${gg | 0},${b | 0})`;
+    const s = ta[i] < 1 ? 2 : sz; g.fillRect(px[i], py[i], s, s);
+  }
+  g.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>

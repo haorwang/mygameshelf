@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工作室名字候选 · 四套 logo</title>
+<meta name="claude:search" content="给 H5 游戏工作室想的四个名字候选：好玩、一格、发条、玩具岛。每个配一套像素风 logo，展示大图、像素版、小图标、深浅底色和名字组合，以及取名理由。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1ea;color:#1d1a2f;font:400 15px/1.6 "Noto Sans SC",system-ui,sans-serif}
+header{padding:48px 6vw 20px}h1{font:900 clamp(28px,4vw,44px)/1.15 "Noto Sans SC";margin:0 0 10px}header p{margin:0;max-width:680px;color:#555}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:22px;padding:20px 6vw 60px}
+.card{background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 2px 0 rgba(0,0,0,.06),0 12px 40px rgba(0,0,0,.06)}
+.hero{display:flex;align-items:center;gap:22px;padding:28px}
+.hero canvas.big{width:132px;height:132px;image-rendering:pixelated;flex:none;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.hero:hover canvas.big{transform:rotate(-6deg) scale(1.08)}
+.wm b{display:block;font:900 40px/1.05 "Noto Sans SC"}.wm i{display:block;font:400 12px/1.8 "Press Start 2P",monospace;font-style:normal;letter-spacing:1px;margin-top:6px}
+.wm em{display:block;font-style:normal;opacity:.75;margin-top:6px}
+.why{padding:0 28px 18px;color:#444}
+.strip{display:flex;gap:0;border-top:1px solid #eee}
+.strip>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px 8px;font-size:12px;color:#888}
+.strip canvas{image-rendering:pixelated}
+.lock{white-space:nowrap;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;font:900 15px "Noto Sans SC"}
+.lock canvas{width:28px;height:28px}
+.tab{display:flex;align-items:center;gap:6px;background:#e9e6df;border-radius:8px 8px 0 0;padding:6px 10px;font-size:12px;color:#333;width:150px}
+.tab canvas{width:16px;height:16px}
+.rec{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;background:#1d1a2f;color:#fff;font:700 12px "Noto Sans SC";vertical-align:middle}
+footer{padding:0 6vw 50px;color:#777}
+</style></head><body>
+<header><h1>给工作室起个名字</h1><p>四个候选，每个配一套 logo。logo 是程序画的，缩成像素后和你游戏的画风一致；同一个图形从大图到浏览器标签页的小图标都能认出来。几版首页原型底部都可以随时切换这四个看效果。</p></header>
+<div class="grid" id="g"></div>
+<footer>还没查重名和商标；你挑中方向后我再查一遍，也可以在这四个的基础上改字。</footer>
+<script src="brand.js"></script>
+<script>
+const G=document.getElementById('g');
+BRAND.list.forEach((b,i)=>{
+  const c=document.createElement('div');c.className='card';
+  c.innerHTML=`<div class="hero" style="background:${b.bg};color:${b.ink}"><span class=lg></span><div class="wm"><b>${b.full}${i==0?'<span class=rec>推荐</span>':''}</b><i>${b.enFull}</i><em>${b.tag}</em></div></div>
+  <p class="why">${b.why}</p>
+  <div class="strip"><div><span class=s1></span>像素版 32</div><div><span class=s2></span>图标 16</div>
+  <div><div class="lock" style="background:${b.dark};color:#fff"><span class=s3></span>${b.name}</div>深色底</div>
+  <div><div class="lock" style="background:#fff;border:1px solid #eee"><span class=s4></span>${b.name}</div>浅色底</div>
+  <div><div class="tab"><span class=s5></span>${b.full} · 游戏</div>标签页</div></div>`;
+  const big=brandLogo(264,{brand:b,res:40});big.className='big';c.querySelector('.lg').replaceWith(big);
+  const s1=brandLogo(96,{brand:b,res:32});s1.style.width='64px';c.querySelector('.s1').replaceWith(s1);
+  const s2=brandLogo(48,{brand:b,res:16});s2.style.width='32px';c.querySelector('.s2').replaceWith(s2);
+  c.querySelector('.s3').replaceWith(brandLogo(56,{brand:b,res:24}));
+  c.querySelector('.s4').replaceWith(brandLogo(56,{brand:b,res:24}));
+  c.querySelector('.s5').replaceWith(brandLogo(32,{brand:b,res:16}));
+  G.appendChild(c);
+});
+</script></body></html>
