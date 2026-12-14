@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游戏架 · 滚动电影原型</title>
+<meta name="claude:search" content="一个只用滚动就能看完的网页游戏大厅原型。往下滑，全屏的像素画面一个接一个播放五个游戏，滚动的快慢直接控制画面时间，游戏之间用圆形转场切换，每屏只有游戏名和一个开始按钮。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#111;color:#fff;font:16px/1.5 'Noto Sans SC',sans-serif;overflow-x:clip}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+#track{position:relative}
+.ov{position:fixed;left:max(24px,6vw);bottom:max(28px,9vh);display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:min(640px,88vw);pointer-events:none}
+.ov>*{pointer-events:auto}
+.ov .no{font-weight:700;font-size:15px;background:#fff;color:#111;padding:3px 12px;border-radius:999px}
+.ov h1{margin:0;font-size:clamp(52px,9vw,120px);line-height:1;font-weight:900;padding:6px 18px 10px;border-radius:14px}
+.ov p{margin:0;font-size:clamp(18px,2.2vw,24px);font-weight:700;padding:4px 14px;border-radius:10px;background:rgba(0,0,0,.55)}
+.ov .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ov .row span{font-size:14px;font-weight:700;background:rgba(0,0,0,.55);padding:4px 12px;border-radius:999px}
+.ov button{font:900 20px 'Noto Sans SC';border:0;border-radius:999px;padding:16px 34px;min-height:56px;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+.ov button:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.dots{position:fixed;right:20px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px}
+.dots a{display:flex;align-items:center;justify-content:flex-end;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:14px;min-height:36px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.dots a i{width:12px;height:12px;border-radius:50%;border:2px solid #fff;transition:transform .3s,background .3s}
+.dots a span{opacity:0;transition:opacity .3s}
+.dots a:hover span,.dots a.on span{opacity:1}
+.dots a.on i{background:#fff;transform:scale(1.4)}
+.intro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;pointer-events:none;padding:24px}
+.intro h1{margin:0;font-size:clamp(44px,8vw,104px);line-height:1.02;font-weight:900}
+.intro p{margin:0;font-size:20px;opacity:.85}
+.cue{margin-top:20px;width:30px;height:48px;border:3px solid #fff;border-radius:16px;position:relative}
+.cue:after{content:'';position:absolute;left:50%;top:8px;width:4px;height:9px;margin-left:-2px;border-radius:2px;background:#fff;animation:cue 1.4s infinite}
+@keyframes cue{60%{transform:translateY(14px);opacity:0}}
+.logo{position:fixed;left:20px;top:16px;font-weight:900;font-size:18px;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.boot{position:fixed;inset:0;background:#111;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9;text-align:center;padding:24px}
+.boot.on{display:flex}
+.boot h2{margin:0;font-size:44px}
+.boot button{font:700 16px 'Noto Sans SC';border:0;border-radius:999px;padding:12px 24px;min-height:44px;cursor:pointer}
+@media(max-width:700px){.dots a span{display:none}.dots{right:10px}}
+@media(prefers-reduced-motion:reduce){.cue:after{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="logo">我的游戏架</div>
+<div class="intro" id="intro"><h1>五个游戏<br>往下滑就能看完</h1><p>滑得越快，画面跑得越快</p><div class="cue" aria-hidden="true"></div></div>
+<div class="ov" id="ov" aria-live="polite">
+<span class="no" id="no"></span>
+<h1 id="nm"></h1>
+<p id="tg"></p>
+<div class="row" id="chips"></div>
+<button id="go">开始游戏</button>
+</div>
+<nav class="dots" id="dots" aria-label="跳到某个游戏"></nav>
+<div id="track"></div>
+<div class="boot" id="boot" role="dialog" aria-modal="true" aria-labelledby="bt"><h2 id="bt"></h2><p id="bp"></p><button id="back">返回（Esc）</button></div>
+<script src="games.js"></script>
+<script>
+{
+const G = window.GAMES, $ = id => document.getElementById(id), N = G.length;
+const SEG = 1.6; // 每个游戏占多少屏高
+$('track').style.height = (100 * (1 + N * SEG)) + 'vh';
+$('dots').innerHTML = G.map((g, i) => `<a href="#${g.id}" data-i="${i}"><span>${g.name}</span><i></i></a>`).join('');
+const dots = [...$('dots').children];
+dots.forEach(a => a.addEventListener('click', e => { e.preventDefault(); jump(+a.dataset.i); }));
+function jump(i) { scrollTo({ top: innerHeight * (1 + i * SEG + 0.05), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+if (location.hash) { const i = G.findIndex(g => '#' + g.id === location.hash); if (i >= 0) setTimeout(() => jump(i), 50); }
+const st = $('stage'), A = document.createElement('canvas'), B = document.createElement('canvas');
+function size() { for (const c of [st, A, B]) { c.width = innerWidth; c.height = innerHeight; } }
+addEventListener('resize', size); size();
+let cur = -1, idle = 0, last = performance.now();
+function fill(i) {
+  const g = G[i]; cur = i;
+  $('no').textContent = (i + 1) + ' / ' + N + ' · ' + g.status;
+  const nm = $('nm'); nm.textContent = g.name; nm.style.background = g.bg; nm.style.color = g.ink;
+  $('tg').textContent = g.tag;
+  $('chips').innerHTML = [g.genre, ...g.plat].map(s => `<span>${s}</span>`).join('');
+  const go = $('go'); go.style.background = g.accent; go.style.color = g.accInk || '#111';
+  dots.forEach((d, k) => d.classList.toggle('on', k === i));
+  history.replaceState(null, '', '#' + g.id);
+}
+// 画一个场景，宽屏时把 16:9 的画面铺满（裁边）
+function scene(c, id, t, zoom) {
+  const W = c.width, H = c.height, s = Math.max(W / 16, H / 9) * zoom;
+  const tmp = scene.tmp || (scene.tmp = {}); const k = id;
+  const off = tmp[k] || (tmp[k] = document.createElement('canvas'));
+  const ow = Math.round(16 * s), oh = Math.round(9 * s);
+  if (off.width !== ow || off.height !== oh) { off.width = ow; off.height = oh; }
+  drawSim(off, id, t, Math.max(4, Math.round(ow / 300)));
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(off, (W - ow) / 2, (H - oh) / 2);
+}
+function frame(now) {
+  const dt = (now - last) / 1000; last = now; idle += dt;
+  const y = scrollY / innerHeight;
+  const ctx = st.getContext('2d');
+  const intro = Math.max(0, Math.min(1, 1 - y));
+  const p = Math.max(0, y - 1 + 0.0001) / SEG, i = Math.min(N - 1, Math.floor(p)), u = Math.min(1, p - i);
+  const t = idle * 0.35 + p * SEG * 9;
+  scene(A, G[i].id, t + i * 5, 1 + u * 0.25);
+  ctx.drawImage(A, 0, 0);
+  // 下一段：圆形转场
+  const wipe = Math.max(0, (u - 0.82) / 0.18);
+  if (wipe > 0 && i < N - 1) {
+    scene(B, G[i + 1].id, t + (i + 1) * 5, 1);
+    ctx.save(); ctx.beginPath(); ctx.arc(st.width / 2, st.height / 2, Math.hypot(st.width, st.height) / 2 * wipe ** 1.5, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(B, 0, 0); ctx.restore();
+  }
+  // 开场：黑幕 + 文字
+  if (intro > 0) { ctx.fillStyle = `rgba(17,17,17,${0.75 * intro})`; ctx.fillRect(0, 0, st.width, st.height); }
+  $('intro').style.opacity = intro; $('intro').style.transform = `translateY(${-(1 - intro) * 60}px)`;
+  const show = wipe > 0.5 && i < N - 1 ? i + 1 : i;
+  if (show !== cur) fill(show);
+  const ov = $('ov'), local = show === i ? u : 0;
+  const a = Math.min(1, (1 - intro) * 1.4) * (wipe > 0 && wipe < 0.5 ? 1 - wipe * 2 : 1);
+  ov.style.opacity = a; ov.style.transform = `translateY(${(1 - a) * 30 - local * 30}px)`;
+  ov.style.visibility = a < 0.02 ? 'hidden' : 'visible';
+  requestAnimationFrame(frame);
+}
+let booting = false;
+$('go').addEventListener('click', () => { const g = G[cur]; booting = true; $('bt').textContent = g.name; $('bp').textContent = '正式版这里会直接打开「' + g.name + '」'; $('boot').classList.add('on'); $('back').focus(); });
+const back = () => { booting = false; $('boot').classList.remove('on'); };
+$('back').addEventListener('click', back);
+addEventListener('keydown', e => { if (e.key === 'Escape') back(); else if (e.key === 'Enter' && !booting && document.activeElement.tagName !== 'BUTTON' && scrollY > innerHeight * 0.6) $('go').click(); });
+fill(0); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

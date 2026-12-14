@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游戏架 · 扭蛋机原型</title>
+<meta name="claude:search" content="一个扭蛋机样子的网页游戏大厅原型。玻璃罩里五颗扭蛋各装一个游戏，会真实地弹跳碰撞；按大红按钮转出一颗，或直接点想玩的那颗，扭蛋滚出来打开，弹出游戏卡片和开始按钮。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffd84d;--ink:#1d1d1f;--red:#e8452c}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans SC',sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 24px 32px;display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:48px;align-items:center;min-height:100vh}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;align-self:start}
+header b{font-size:20px;font-weight:900}
+header span{font-size:15px;font-weight:700}
+.mach{position:relative;width:100%;aspect-ratio:520/700}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+#spin{position:absolute;left:50%;top:69.3%;transform:translate(-50%,-50%);width:46%;height:10%;border:0;border-radius:999px;background:transparent;cursor:pointer;font:900 clamp(18px,3.6vw,26px) 'Noto Sans SC';color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+#spin:focus-visible{outline:4px solid var(--ink);outline-offset:4px}
+#spin:disabled{cursor:default}
+.side{display:flex;flex-direction:column;gap:18px}
+.side h1{margin:0;font-size:clamp(40px,5.4vw,68px);line-height:1.05;font-weight:900}
+.side>p{margin:0;font-size:19px;font-weight:700}
+.pick{display:flex;flex-wrap:wrap;gap:10px}
+.pick button{font:700 16px 'Noto Sans SC';border:0;border-radius:999px;background:#fff;padding:10px 18px 10px 10px;min-height:48px;cursor:pointer;display:flex;align-items:center;gap:10px;box-shadow:0 4px 0 rgba(0,0,0,.18);color:var(--ink)}
+.pick button i{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.12)}
+.pick button:focus-visible,.card button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.card{background:#fff;border-radius:28px;overflow:hidden;box-shadow:0 10px 0 rgba(0,0,0,.18);display:none}
+.card.on{display:block;animation:pop .55s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6) rotate(-4deg);opacity:0}}
+.card canvas{display:block;width:100%;aspect-ratio:16/9;image-rendering:pixelated}
+.card .bd{padding:22px 26px 26px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:44px;line-height:1.05;font-weight:900}
+.card .tg{font-size:19px;font-weight:700}
+.card p{margin:0;color:#444}
+.card .ch{display:flex;gap:8px;flex-wrap:wrap}.card .ch span{font-size:13px;font-weight:700;background:#f1efe6;padding:3px 12px;border-radius:999px}
+.card .acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}
+.card .acts button{font:900 18px 'Noto Sans SC';border:0;border-radius:999px;padding:14px 28px;min-height:52px;cursor:pointer}
+.card .go{box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.card .again{background:#f1efe6;color:var(--ink)}
+.intro.off{display:none}
+.boot{position:fixed;inset:0;background:var(--ink);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9;text-align:center;padding:24px}
+.boot.on{display:flex}
+.boot h2{margin:0;font-size:44px}
+.boot button{font:700 16px 'Noto Sans SC';border:0;border-radius:999px;padding:12px 24px;min-height:44px;cursor:pointer}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);gap:20px}.mach{max-width:420px;margin:0 auto;width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><b>我的游戏架</b><span>按按钮，或者直接点你想玩的那颗</span></header>
+<div class="mach"><canvas id="cv" aria-label="扭蛋机，玻璃罩里有五颗扭蛋，各装一个游戏"></canvas><button id="spin">转一个！</button></div>
+<div class="side">
+<div class="intro" id="intro">
+<h1>五颗扭蛋<br>五个游戏</h1>
+<p style="margin:14px 0 18px;font-size:19px;font-weight:700">每颗里装着一个能直接在浏览器里玩的小游戏。</p>
+<div class="pick" id="pick"></div>
+</div>
+<div class="card" id="card" aria-live="polite">
+<canvas id="pv" width="480" height="270"></canvas>
+<div class="bd">
+<div class="ch" id="ch"></div>
+<h2 id="nm"></h2>
+<div class="tg" id="tg"></div>
+<p id="ds"></p>
+<div class="acts"><button class="go" id="go">开始游戏</button><button class="again" id="again">再转一个</button></div>
+</div>
+</div>
+</div>
+</div>
+<div class="boot" id="boot" role="dialog" aria-modal="true" aria-labelledby="bt"><h2 id="bt"></h2><p id="bp"></p><button id="back">返回（Esc）</button></div>
+<script src="games.js"></script>
+<script>
+{
+const G = window.GAMES, $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const VW = 520, VH = 700, DX = 260, DY = 225, DR = 200, CR = 66;
+let dpr = 1;
+function size() { dpr = Math.min(2, devicePixelRatio || 1); const r = cv.getBoundingClientRect(); cv.width = r.width * dpr; cv.height = r.height * dpr; }
+addEventListener('resize', size); size();
+const caps = G.map((g, i) => ({ g, i, x: DX + (i - 2) * 60, y: DY - 60 + (i % 2) * 40, vx: (Math.random() - .5) * 80, vy: 0, a: Math.random() * 6, va: 0, state: 'in' }));
+let picked = null, phase = 'idle', pt = 0, parts = [], crank = 0, shake = 0;
+$('pick').innerHTML = G.map((g, i) => `<button data-i="${i}"><i style="background:${g.bg}"></i>${g.name}</button>`).join('');
+$('pick').querySelectorAll('button').forEach(b => b.onclick = () => pick(+b.dataset.i));
+$('spin').onclick = () => pick(null);
+function pick(i) {
+  if (phase !== 'idle') return;
+  const pool = caps.filter(c => c.state === 'in');
+  picked = i == null ? pool[Math.floor(Math.random() * pool.length)] : caps[i];
+  phase = 'shake'; pt = 0; shake = 1; $('spin').disabled = true;
+  caps.forEach(c => { if (c.state === 'in') { c.vy -= 300 + Math.random() * 200; c.vx += (Math.random() - .5) * 400; } });
+}
+cv.addEventListener('click', e => {
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * VW, y = (e.clientY - r.top) / r.height * VH;
+  const c = caps.find(c => c.state === 'in' && Math.hypot(c.x - x, c.y - y) < CR); if (c) pick(c.i);
+});
+function reveal(c) {
+  const g = c.g; $('intro').classList.add('off'); const card = $('card'); card.classList.remove('on'); void card.offsetWidth; card.classList.add('on');
+  $('ch').innerHTML = [g.status, g.genre, ...g.plat].map(s => `<span>${s}</span>`).join('');
+  $('nm').textContent = g.name; $('tg').textContent = g.tag; $('tg').style.color = g.ink === '#ffffff' ? g.bg : g.accent; $('ds').textContent = g.desc;
+  const go = $('go'); go.style.background = g.bg; go.style.color = g.ink; go.focus();
+}
+$('again').onclick = () => { if (!picked) return; picked.state = 'in'; picked.shown = false; picked.x = DX; picked.y = DY - DR + CR + 4; picked.vx = (Math.random() - .5) * 200; picked.vy = 0; picked = null; phase = 'idle'; $('spin').disabled = false; $('card').classList.remove('on'); $('intro').classList.remove('off'); };
+let booting = false;
+$('go').onclick = () => { const g = picked.g; booting = true; $('bt').textContent = g.name; $('bp').textContent = '正式版这里会直接打开「' + g.name + '」'; $('boot').classList.add('on'); $('back').focus(); };
+const back = () => { booting = false; $('boot').classList.remove('on'); };
+$('back').onclick = back;
+addEventListener('keydown', e => { if (e.key === 'Escape') back(); if (e.key === ' ' && phase === 'idle' && document.activeElement === document.body) { e.preventDefault(); pick(null); } });
+
+function physics(dt) {
+  const inn = caps.filter(c => c.state === 'in');
+  for (const c of inn) { c.vy += 900 * dt; c.vx *= Math.pow(0.6, dt); c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; c.va *= Math.pow(0.5, dt);
+    const dx = c.x - DX, dy = c.y - DY, d = Math.hypot(dx, dy), lim = DR - CR - 6;
+    if (d > lim) { const nx = dx / d, ny = dy / d; c.x = DX + nx * lim; c.y = DY + ny * lim; const vn = c.vx * nx + c.vy * ny; if (vn > 0) { c.vx -= 1.5 * vn * nx; c.vy -= 1.5 * vn * ny; c.va += (c.vx * ny - c.vy * nx) * 0.01; } }
+  }
+  for (let i = 0; i < inn.length; i++) for (let j = i + 1; j < inn.length; j++) {
+    const a = inn[i], b = inn[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, o = CR * 2 - d;
+    if (o > 0) { const nx = dx / d, ny = dy / d; a.x -= nx * o / 2; a.y -= ny * o / 2; b.x += nx * o / 2; b.y += ny * o / 2;
+      const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { const im = -1.4 * rv / 2; a.vx -= im * nx; a.vy -= im * ny; b.vx += im * nx; b.vy += im * ny; a.va -= im * 0.01; b.va += im * 0.01; } }
+  }
+}
+function capsule(c, x, y, s, open) {
+  const g = c.g; ctx.save(); ctx.translate(x, y); ctx.rotate(c.a); ctx.scale(s, s);
+  const r = CR, gap = open || 0;
+  ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(4, 6, r, r, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(0, -gap); ctx.fillStyle = g.bg; ctx.beginPath(); ctx.arc(0, 0, r, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.translate(0, gap); ctx.fillStyle = '#fffdf6'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); if (!gap) ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.ellipse(-r * .4, -r * .55 - gap, r * .28, r * .14, -0.5, 0, 7); ctx.fill();
+  ctx.rotate(-c.a); ctx.fillStyle = '#1d1d1f'; ctx.font = `900 ${g.name.length > 4 ? 17 : 20}px 'Noto Sans SC'`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (!gap) { ctx.fillStyle = '#fff'; const w = ctx.measureText(g.name).width + 16; ctx.beginPath(); ctx.roundRect(-w / 2, 12, w, 28, 14); ctx.fill(); ctx.fillStyle = '#1d1d1f'; ctx.fillText(g.name, 0, 27); }
+  ctx.restore();
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.033, (now - last) / 1000); last = now; const t = now / 1000;
+  physics(dt);
+  if (phase === 'shake') { pt += dt; crank += dt * 8; if (pt > 0.9) { phase = 'drop'; pt = 0; picked.state = 'out'; picked.sx = picked.x; picked.sy = picked.y; } }
+  else if (phase === 'drop') { pt += dt / 1.0; crank += dt * 4;
+    const k = Math.min(1, pt), e = k * k; picked.x = picked.sx + (DX - picked.sx) * Math.min(1, k * 2); picked.y = k < .5 ? picked.sy + (DY + DR - picked.sy) * e * 2 : DY + DR + (k - .5) * 2 * 190; picked.a += dt * 6;
+    if (k >= 1) { phase = 'open'; pt = 0; for (let n = 0; n < 40; n++) parts.push({ x: DX, y: 610, vx: (Math.random() - .5) * 600, vy: -200 - Math.random() * 500, c: [picked.g.bg, picked.g.accent, '#fff'][n % 3], l: 1 }); }
+  } else if (phase === 'open') { pt += dt; if (pt > 0.5 && !picked.shown) { picked.shown = true; reveal(picked); } if (pt > 0.6) { phase = 'shown'; } }
+  shake *= Math.pow(0.02, dt);
+  // 画
+  ctx.setTransform(cv.width / VW, 0, 0, cv.height / VH, 0, 0); ctx.clearRect(0, 0, VW, VH);
+  const sx = Math.sin(t * 60) * 6 * shake;
+  ctx.save(); ctx.translate(sx, 0);
+  // 底座
+  ctx.fillStyle = '#c23520'; ctx.beginPath(); ctx.roundRect(70, 420, 380, 270, 40); ctx.fill();
+  ctx.fillStyle = '#e8452c'; ctx.beginPath(); ctx.roundRect(70, 410, 380, 262, 40); ctx.fill();
+  ctx.fillStyle = '#1d1d1f'; ctx.beginPath(); ctx.roundRect(170, 560, 180, 100, 24); ctx.fill();
+  ctx.fillStyle = '#3a3a3e'; ctx.beginPath(); ctx.roundRect(182, 572, 156, 76, 16); ctx.fill();
+  // 大按钮（真正的 <button> 盖在上面）
+  ctx.fillStyle = '#8f2414'; ctx.beginPath(); ctx.roundRect(140, 460, 240, 72, 36); ctx.fill();
+  ctx.fillStyle = phase === 'idle' ? '#ffd84d' : '#d9b73c'; ctx.beginPath(); ctx.roundRect(140, 450 + (phase === 'idle' ? 0 : 6), 240, 70, 35); ctx.fill();
+  // 摇把
+  ctx.save(); ctx.translate(410, 485); ctx.rotate(crank); ctx.fillStyle = '#fffdf6'; ctx.fillRect(-6, -34, 12, 68); ctx.beginPath(); ctx.arc(0, -34, 12, 0, 7); ctx.fill(); ctx.fillStyle = '#c23520'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, 7); ctx.fill(); ctx.restore();
+  // 玻璃罩
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(DX, DY, DR, 0, 7); ctx.fill();
+  for (const c of caps) if (c.state === 'in') capsule(c, c.x, c.y, 1);
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(DX, DY, DR, 0, 7); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(DX, DY, DR - 30, Math.PI * 1.12, Math.PI * 1.38); ctx.stroke();
+  ctx.fillStyle = '#c23520'; ctx.beginPath(); ctx.roundRect(DX - 70, DY + DR - 14, 140, 28, 10); ctx.fill();
+  ctx.restore();
+  // 掉出来的那颗
+  if (picked && (phase === 'drop' || phase === 'open' || phase === 'shown')) {
+    if (phase === 'drop') { ctx.save(); ctx.beginPath(); ctx.rect(0, DY + DR, VW, VH); ctx.clip(); capsule(picked, picked.x, picked.y, 0.62); ctx.restore(); }
+    else { const k = Math.min(1, pt / 0.5); capsule(picked, DX, 615 - k * 10, 0.62 + k * 0.08, k * 22); }
+  }
+  for (const p of parts) { p.vy += 1200 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt * 0.8; ctx.fillStyle = p.c; ctx.globalAlpha = Math.max(0, p.l); ctx.fillRect(p.x - 5, p.y - 5, 10, 10); }
+  ctx.globalAlpha = 1; parts = parts.filter(p => p.l > 0);
+  if (picked && picked.shown) drawSim($('pv'), picked.g.id, t, 3);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

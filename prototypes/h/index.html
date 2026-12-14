@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游戏架 · 鼠标就是主角原型</title>
+<meta name="claude:search" content="一个五条竖幅组成的网页游戏大厅原型。鼠标移到哪条，那条就展开成全屏的像素游戏画面，游戏主角（战舰、赛车、小动物、小车、军队）会跟着鼠标走；点一下就开始游戏。手机上点一下展开、拖动手指控制。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#111;color:#fff;font:16px/1.5 'Noto Sans SC',sans-serif}
+.row{display:flex;height:100%;width:100%}
+.pn{position:relative;flex:1 1 0;overflow:hidden;transition:flex-grow .6s cubic-bezier(.2,.9,.2,1);cursor:pointer;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;background:#000;touch-action:none}
+.pn.on{flex-grow:7;cursor:none}
+.pn canvas{position:absolute;top:0;left:50%;transform:translateX(-50%);image-rendering:pixelated;pointer-events:none}
+.pn .shade{position:absolute;inset:0;opacity:.72;transition:opacity .5s;pointer-events:none}
+.pn.on .shade{opacity:0}
+.pn .vt{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);writing-mode:vertical-rl;font-size:clamp(22px,2.6vw,34px);font-weight:900;letter-spacing:4px;white-space:nowrap;transition:opacity .3s;text-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:none}
+.pn .vt small{font-size:14px;letter-spacing:1px;font-weight:700;margin-top:12px;opacity:.9}
+.pn.on .vt{opacity:0}
+.pn .info{position:absolute;left:clamp(20px,4vw,56px);bottom:clamp(24px,7vh,64px);display:flex;flex-direction:column;align-items:flex-start;gap:10px;opacity:0;transform:translateY(20px);transition:opacity .4s .15s,transform .5s .15s;pointer-events:none;max-width:80%}
+.pn.on .info{opacity:1;transform:none}
+.info h2{margin:0;font-size:clamp(44px,7vw,96px);line-height:1;font-weight:900;padding:6px 16px 10px;border-radius:14px;white-space:nowrap}
+.info p{margin:0;font-size:clamp(17px,1.8vw,22px);font-weight:700;background:rgba(0,0,0,.55);padding:4px 12px;border-radius:10px}
+.info .ch{display:flex;gap:8px;flex-wrap:wrap}
+.info .ch span{font-size:13px;font-weight:700;background:rgba(0,0,0,.55);padding:3px 10px;border-radius:999px}
+.info .play{font-size:18px;font-weight:900;padding:12px 26px;border-radius:999px;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.pn:focus-visible{outline:4px solid #fff;outline-offset:-4px}
+.top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:14px 20px;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.top b{font-size:18px;font-weight:900}
+.top span{font-size:14px;background:rgba(0,0,0,.55);padding:6px 14px;border-radius:999px}
+.boot{position:fixed;inset:0;background:#111;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9;text-align:center;padding:24px}
+.boot.on{display:flex}
+.boot h2{margin:0;font-size:44px}
+.boot button{font:700 16px 'Noto Sans SC';border:0;border-radius:999px;padding:12px 24px;min-height:44px;cursor:pointer}
+@media(max-width:700px){.row{flex-direction:column}.pn canvas{left:0;top:50%;transform:translateY(-50%)}.pn .vt{writing-mode:horizontal-tb;left:20px;bottom:50%;transform:translateY(50%);font-size:22px}.pn .vt small{margin:0 0 0 10px}.top span{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="row" id="row"></div>
+<div class="top"><b>我的游戏架</b><span id="hint">移到一条上 · 鼠标就是主角 · 点一下开始</span></div>
+<div class="boot" id="boot" role="dialog" aria-modal="true" aria-labelledby="bt"><h2 id="bt"></h2><p id="bp"></p><button id="back">返回（Esc）</button></div>
+<script src="games.js"></script>
+<script>
+{
+const G = window.GAMES, $ = id => document.getElementById(id);
+const row = $('row');
+row.innerHTML = G.map((g, i) => `<button class="pn" data-i="${i}" aria-label="${g.name}：${g.tag}">
+<canvas></canvas><div class="shade" style="background:${g.bg}"></div>
+<div class="vt" style="color:${g.ink}">${g.name}<small>${g.status}</small></div>
+<div class="info"><h2 style="background:${g.bg};color:${g.ink}">${g.name}</h2><p>${g.tag}</p><div class="ch">${[g.genre, ...g.plat].map(s => `<span>${s}</span>`).join('')}</div><span class="play" style="background:${g.accent};color:${g.accInk || '#111'}">点一下开始</span></div>
+</button>`).join('');
+const P = [...row.children].map((el, i) => ({ el, i, g: G[i], cv: el.querySelector('canvas'), x: 0, y: 0, vx: 0, vy: 0, tx: null, ty: null, trail: [], shots: [] }));
+let on = 0, mobile = false;
+function open(i) { on = i; P.forEach(p => p.el.classList.toggle('on', p.i === i)); }
+P.forEach(p => {
+  p.el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') open(p.i); });
+  p.el.addEventListener('pointermove', e => { const r = p.el.getBoundingClientRect(); p.tx = e.clientX - r.left + (p.cv.width - r.width) / 2; p.ty = e.clientY - r.top + (p.cv.height - r.height) / 2; });
+  p.el.addEventListener('click', () => { if (on !== p.i) { open(p.i); return; } start(p.g); });
+  p.el.addEventListener('focus', () => open(p.i));
+});
+function size() { mobile = innerWidth <= 700; P.forEach(p => { p.cv.width = innerWidth; p.cv.height = innerHeight; p.x = innerWidth / 2; p.y = innerHeight / 2; }); }
+addEventListener('resize', size); size(); open(0);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') return back();
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { open((on + 1) % G.length); P[on].el.focus(); e.preventDefault(); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { open((on + G.length - 1) % G.length); P[on].el.focus(); e.preventDefault(); }
+});
+let booting = false;
+function start(g) { booting = true; $('bt').textContent = g.name; $('bp').textContent = '正式版这里会直接打开「' + g.name + '」'; $('boot').classList.add('on'); $('back').focus(); }
+function back() { if (!booting) return; booting = false; $('boot').classList.remove('on'); P[on].el.focus(); }
+$('back').addEventListener('click', back);
+
+// 主角：每个游戏一个，按像素块画，跟着鼠标走
+const PX = 6;
+function blk(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x / PX) * PX, Math.round(y / PX) * PX, w * PX, h * PX); }
+function rot(g, p, a, fn) { g.save(); g.translate(Math.round(p.x / PX) * PX, Math.round(p.y / PX) * PX); g.rotate(Math.round(a / (Math.PI / 8)) * (Math.PI / 8)); fn(g); g.restore(); }
+const R = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * PX, y * PX, w * PX, h * PX); };
+const ACT = {
+  naval(g, p, t) {
+    p.trail.forEach((q, k) => blk(g, q[0], q[1], 2, 2, `rgba(255,255,255,${0.55 - k * 0.02})`));
+    rot(g, p, p.a, g => { R(g, -9, -3, 17, 6, '#5d6670'); R(g, 8, -2, 2, 4, '#5d6670'); R(g, -3, -2, 6, 4, '#c9c2b0'); R(g, -1, -1, 2, 2, '#333'); R(g, 4, -1, 3, 2, '#3a4046'); R(g, -7, -1, 3, 2, '#3a4046'); });
+    p.shots.forEach(s => { const k = s.t, x = s.x0 + (s.x1 - s.x0) * k, y = s.y0 + (s.y1 - s.y0) * k - Math.sin(k * Math.PI) * 80; blk(g, x, y, 2, 2, '#ffd36a'); if (k > 0.9) { g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = PX; g.beginPath(); g.arc(s.x1, s.y1, (k - 0.9) * 300, 0, 7); g.stroke(); } });
+  },
+  race(g, p) {
+    p.trail.forEach((q, k) => blk(g, q[0], q[1], 1, 1, `rgba(30,30,30,${0.4 - k * 0.015})`));
+    rot(g, p, p.a, g => { R(g, -5, -3, 11, 6, 'rgba(0,0,0,.25)'); R(g, -6, -3, 12, 6, '#ff4d4d'); R(g, 0, -2, 3, 4, '#222'); R(g, -5, -4, 3, 1, '#111'); R(g, 3, -4, 3, 1, '#111'); R(g, -5, 3, 3, 1, '#111'); R(g, 3, 3, 3, 1, '#111'); R(g, 5, -2, 1, 1, '#ffe07a'); R(g, 5, 1, 1, 1, '#ffe07a'); });
+  },
+  critter(g, p, t) {
+    const sp = Math.hypot(p.vx, p.vy), hop = Math.abs(Math.sin(t * (sp > 40 ? 14 : 4))) * (sp > 40 ? 14 : 5), sq = 1 + Math.sin(t * 14) * (sp > 40 ? 0.12 : 0.03);
+    g.save(); g.translate(Math.round(p.x / PX) * PX, Math.round(p.y / PX) * PX);
+    R(g, -5, 6, 10, 2, 'rgba(80,40,60,.25)');
+    g.translate(0, -Math.round(hop / PX) * PX); g.scale(sq, 1 / sq);
+    R(g, -6, -6, 12, 11, '#fffaf0'); R(g, -7, -4, 14, 7, '#fffaf0'); R(g, -6, -10, 4, 4, '#fffaf0'); R(g, 2, -10, 4, 4, '#fffaf0'); R(g, -5, -9, 2, 2, '#ffb3cc'); R(g, 3, -9, 2, 2, '#ffb3cc');
+    R(g, -4, -2, 2, 2, '#3a1f2b'); R(g, 2, -2, 2, 2, '#3a1f2b'); R(g, -6, 1, 2, 1, '#ff8fb1'); R(g, 4, 1, 2, 1, '#ff8fb1'); R(g, -1, 1, 2, 1, '#3a1f2b');
+    g.restore();
+  },
+  town(g, p) {
+    p.trail.forEach((q, k) => k % 3 === 0 && blk(g, q[0], q[1], 1, 1, `rgba(60,50,40,${0.35 - k * 0.012})`));
+    rot(g, p, p.a, g => { R(g, -5, -3, 11, 7, 'rgba(0,0,0,.25)'); R(g, -6, -3, 12, 6, '#ff8a3d'); R(g, -2, -2, 5, 4, '#2d3a4a'); R(g, -1, -2, 3, 1, '#7fb7e0'); R(g, 5, -2, 1, 1, '#fff6b0'); R(g, 5, 1, 1, 1, '#fff6b0'); R(g, -6, -2, 1, 1, '#ff3b3b'); R(g, -6, 1, 1, 1, '#ff3b3b'); });
+  },
+  rts(g, p, t) {
+    rot(g, p, p.a, g => {
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) { const bob = Math.round(Math.sin(t * 10 + r + c * 2) * 0.5); R(g, -c * 4 - 2, (r - 2) * 4 - 1 + bob, 2, 2, '#c0392b'); R(g, -c * 4 - 1, (r - 2) * 4 - 1 + bob, 1, 1, '#f0d0a0'); }
+      R(g, 2, -12, 1, 9, '#e8e2d0'); R(g, 3, -12, 5, 3, '#c0392b');
+    });
+  }
+};
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+  for (const p of P) {
+    const W = p.cv.width, H = p.cv.height, vis = p.i === on || p.el.getBoundingClientRect().width > 30;
+    if (!vis) continue;
+    drawSim(p.cv, p.g.id, t * (p.i === on ? 1 : 0.4) + p.i * 4, 6);
+    if (p.i !== on) continue;
+    const tx = p.tx ?? W / 2 + Math.cos(t * 0.7) * W * 0.18, ty = p.ty ?? H / 2 + Math.sin(t * 1.1) * H * 0.15;
+    const k = p.g.id === 'critter' ? 7 : p.g.id === 'rts' ? 3 : 5;
+    p.vx += ((tx - p.x) * k - p.vx) * Math.min(1, dt * 6); p.vy += ((ty - p.y) * k - p.vy) * Math.min(1, dt * 6);
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (Math.hypot(p.vx, p.vy) > 20) p.a = Math.atan2(p.vy, p.vx);
+    p.a = p.a || 0;
+    p.trail.unshift([p.x - Math.cos(p.a) * 30, p.y - Math.sin(p.a) * 30]); if (p.trail.length > 26) p.trail.pop();
+    if (p.g.id === 'naval') {
+      if (Math.random() < dt * 0.9) p.shots.push({ t: 0, x0: p.x, y0: p.y, x1: p.x + (Math.random() - 0.5) * 500, y1: p.y + (Math.random() - 0.5) * 300 });
+      p.shots.forEach(s => s.t += dt * 0.8); p.shots = p.shots.filter(s => s.t < 1);
+    }
+    const g = p.cv.getContext('2d'); ACT[p.g.id](g, p, t);
+    g.font = '900 16px "Noto Sans SC"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(p.x - 18, p.y - 86, 36, 26, 13); g.fill(); g.fillStyle = '#111'; g.fillText('你', p.x, p.y - 67); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(p.x - 6, p.y - 61); g.lineTo(p.x + 6, p.y - 61); g.lineTo(p.x, p.y - 54); g.fill();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
