@@ -441,7 +441,7 @@ const notes = [];
 let noteT = 0, nodK = 0;
 function musicFx(t, dt) {
   const on = MUSIC && MUSIC.playing, b = on ? MUSIC.beat() : 0;
-  R.amp.cone.scale.set(1 + b * 0.08, 1 + b * 0.08, 1 + b * 1.5); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
+  R.amp.cone.scale.set(1, 1, 1 + b * 0.8); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
   R.tapes.update(t, dt, on, b);
   nodK += ((on ? 1 : 0) - nodK) * Math.min(1, dt * 3);
   // 听歌时慢慢地、松松地左右晃（大约 3~4 秒一个来回，不卡拍子）。晃动放在头里单独的一层上，直接设角度：
