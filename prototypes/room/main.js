@@ -91,17 +91,7 @@ const grade = new THREE.Vector3(1, 1, 1);
 
 // ---------------- 男孩
 const boy = new Boy(); boy.root.scale.setScalar(boy.scaleRec ?? 0.85);
-// 肤色档位（用户 12-15 18:15：做成游戏里的功能）：右上角鱼眼滑条左边一排 7 个色块，默认第 3 档 #c98458，选了记在本机
-const SKINS = ['#f4c29a', '#dca072', '#c98458', '#bb7448', '#ab643b', '#975532', '#80462a'];
-{
-  let v = 2; try { const k = localStorage.getItem('room.skin.v3'); if (k != null && SKINS[+k]) v = +k; } catch (e) {}
-  const bar = document.createElement('div'); bar.id = 'skinw'; bar.className = 'ui';
-  bar.innerHTML = '肤色' + SKINS.map((c, i) => `<button title="肤色 ${i + 1}" style="background:${c}"></button>`).join('');
-  document.body.appendChild(bar);
-  const st = document.createElement('style'); st.textContent = '#skinw{right:226px;top:58px;display:flex;align-items:center;gap:5px;padding:6px 10px 6px 12px;border-radius:12px;background:rgba(17,14,26,.78);font:700 12px "Noto Sans SC";color:#fff}#skinw button{all:unset;cursor:pointer;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.2);transition:transform .12s}#skinw button:hover{transform:scale(1.2)}#skinw button.on{box-shadow:0 0 0 2px #ffd23f}#skinw button:first-of-type{margin-left:3px}@media (max-width:700px){#skinw{right:12px;top:142px;gap:6px}#skinw button{width:18px;height:18px}}body.driving #skinw{display:none}'; document.head.appendChild(st);
-  const bs = bar.querySelectorAll('button'), pick = i => { boy.setSkin(SKINS[i]); bs.forEach((b, j) => b.classList.toggle('on', j === i)); try { localStorage.setItem('room.skin.v3', i); } catch (e) {} };
-  bs.forEach((b, i) => b.onclick = e => { e.stopPropagation(); pick(i); }); pick(v);
-}
+// 肤色：用户 12-15 18:28 定了第 3 档 #c98458（boy.js 默认色），肤色档位条已去掉
 { const [bx, bz] = LAYOUT.bean, f = Math.atan2(LAYOUT.boyFace[0] - bx, LAYOUT.boyFace[1] - bz); boy.root.position.set(bx - Math.sin(f) * 0.1, 0.5, bz - Math.cos(f) * 0.1); boy.root.rotation.y = f; }
 scene.add(boy.root);
 boy.root.traverse(o => { if (o.isMesh) o.userData.hitParent = boy.root; });
