@@ -6,6 +6,8 @@ import { PAL, FB, toon, glow, box, rbox, canvasTex, spherify, taper } from './ki
 import { Cat } from './cat.js';
 import { buildToys, OBSTACLES } from './toys.js';
 import { buildFloor } from './floor.js';
+import { buildTapes } from './tapes.js';
+import { TRACKS } from './playlist.js';
 
 export const ROOM = { W: 7.2, D: 5.6, H: 4.0 };
 const X0 = -ROOM.W / 2, X1 = ROOM.W / 2, Z0 = -ROOM.D / 2, Z1 = ROOM.D / 2, H = ROOM.H, T = 0.3;
@@ -406,6 +408,7 @@ export function buildRoom(scene, camHint) {
   R.amp = { g: amp.g, cone, led: ledM };
   click(amp, 'amp', '音箱 · 点一下放歌');
   add(amp);
+  R.tapes = buildTapes(scene, R, { ampPos: amp.g.position, ry: -Math.PI / 2, wallX: X1, tracks: TRACKS });
   const gt = new FB().at(X1 - 0.25, 0, -0.45, -Math.PI / 2);
   const gbody = gt.rb(0.6, 0.72, 0.1, 0.05, '#e04e5b', 0, 0.05, 0); gbody.rotation.z = 0.18;
   gt.b(0.36, 0.2, 0.012, PAL.white, -0.02, 0.3, 0.056, false).rotation.z = 0.18;

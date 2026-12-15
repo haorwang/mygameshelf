@@ -219,7 +219,7 @@ export class Boy {
     this.upper.rotation.set(playing && !this.look ? 0.14 + Math.sin(t * 9) * 0.03 : (this.standing ? 0 : -0.05), this.twist, 0);
     this.head.rotation.y = this.hy;
     this.head.rotation.x = playing && !this.look ? 0.12 : -0.05;
-    this.headTilt.rotation.z = (this.look || this.wave > 0) ? Math.sign(yaw || 1) * -0.12 : Math.sin(t * 1.3) * 0.04;
+    this.headTilt.rotation.z = (this.look || this.wave > 0) ? Math.max(-1, Math.min(1, yaw * 4)) * -0.12 : Math.sin(t * 1.3) * 0.04;   // 镜头正对他时 yaw 在 0 附近来回，用平滑的比例，别用正负号（会左右抽）
     const mash = playing ? Math.sin(t * 22) * 0.1 : 0;
     if (this.standing) { this.armL.rotation.set(0, 0, -0.1); this.armR.rotation.set(0, 0, 0.1); this.pad.visible = false; }
     else { this.armL.rotation.set(-1.0 + mash, 0, -0.3); this.armR.rotation.set(-1.0 - mash, 0, 0.3); }
