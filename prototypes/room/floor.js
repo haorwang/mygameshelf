@@ -162,7 +162,8 @@ export function buildFloor(scene, R, click, obstacles) {
   // ---------------- 披萨盒
   const pz = { sq: 0, a: 0.35, av: 0, rest: 0.35, closed: false, crunch: 0 };
   F.pizza = pz;
-  const box = new THREE.Group(); box.position.set(PZ.x, 0, PZ.z); scene.add(box);
+  const Y0 = groundAt(PZ.x, PZ.z);                        // 盒子放在地毯上面，不能陷进地毯
+  const box = new THREE.Group(); box.position.set(PZ.x, Y0, PZ.z); scene.add(box);
   const pzOut = canvasTex(32, 32, g => { g.fillStyle = '#e7dcc2'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#d23a32'; g.beginPath(); g.arc(16, 14, 9, 0, 7); g.fill(); g.fillStyle = '#f4efe4'; g.beginPath(); g.arc(16, 14, 6, 0, 7); g.fill(); g.fillStyle = '#d23a32'; g.fillRect(13, 11, 6, 2); g.fillRect(15, 11, 2, 7); g.fillStyle = '#3f8a4a'; g.fillRect(6, 26, 20, 2); g.fillStyle = '#d23a32'; g.fillRect(6, 28, 20, 1); });
   const pzIn = canvasTex(32, 32, g => { g.fillStyle = '#d9c9a6'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#c4ad7f'; for (const [x, y, r] of [[10, 12, 4], [22, 20, 3], [18, 8, 2]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } });
   const cardb = toon('#e7dcc2');
@@ -176,13 +177,14 @@ export function buildFloor(scene, R, click, obstacles) {
   const hingeG = new THREE.Group(); hingeG.position.set(0, PZ.H, -PZ.half); box.add(hingeG); hingeG.add(lid);
   const slices = [];
   for (const [x, z, r] of [[-0.1, 0.1, 0.5], [0.15, -0.15, 2.4]]) {
-    const sl = new THREE.Group(); sl.position.set(x, 0.065, z); sl.rotation.y = r; box.add(sl); slices.push(sl);
+    const sl = new THREE.Group(); sl.position.set(x, 0.065, z); sl.rotation.y = r; box.add(sl); slices.push(sl); sl.userData.sq = 0;
     const tri = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.025, 3, 1, false, 0, Math.PI / 3 * 0.999), toon('#f6c35a')); tri.rotation.y = -Math.PI / 6; tri.castShadow = true; sl.add(tri);
     const crust = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.03, 4, 6, Math.PI / 3), toon('#d9913f')); crust.rotation.set(Math.PI / 2, 0, Math.PI / 3); sl.add(crust);
     for (const [dx, dz] of [[0.06, 0.12], [-0.05, 0.18], [0.02, 0.24]]) { const pp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8), toon('#d23a32')); pp.position.set(dx, 0.016, dz); sl.add(pp); }
   }
   box.userData.hit = { id: 'pizza', label: '披萨盒 · 开车压它，或从盖子那头钻进去把盖子顶翻' }; R.clickables.push(box);
   const baseH = () => PZ.H * (1 - 0.6 * pz.sq);
+  const topB = () => Y0 + baseH();                          // 盒子顶面的绝对高度
   // 盖子上表面在 z 处的高度（盖子朝 -z 伸出去、绕折痕转 a）；不在盖子范围内返回 null
   const lidAt = (x, z) => {
     if (x < PZ.x - PZ.half || x > PZ.x + PZ.half) return null;
@@ -190,7 +192,7 @@ export function buildFloor(scene, R, click, obstacles) {
     if (Math.abs(ca) < 0.08) return null;                       // 立着的盖子当它是薄片，不做地面
     const s = (PZ.hinge - z) / ca;
     if (s < 0 || s > PZ.lidL) return null;
-    const h = baseH();
+    const h = topB();
     // 打开时：上表面 = 折痕线；合上时（a>π/2）：盖子翻过来压在盒子上，上表面在折痕线上方一层纸板厚
     const top = h + s * sa + (ca < 0 ? PZ.lidT * -ca : 0);
     const bot = top - PZ.lidT / Math.max(0.2, Math.abs(ca));
@@ -201,7 +203,7 @@ export function buildFloor(scene, R, click, obstacles) {
   // 车在盖子的哪一面：用车的中心点到盖子上表面所在平面的有向距离判断（≥0 在上面，<0 在底下）。一帧算一次，整车共用。
   F.lidAbove = (x, z, y) => {
     if (pz.a > Math.PI / 2) return true;
-    return (y - baseH()) * Math.cos(pz.a) + (z - PZ.hinge) * Math.sin(pz.a) >= -0.03;
+    return (y - topB()) * Math.cos(pz.a) + (z - PZ.hinge) * Math.sin(pz.a) >= -0.03;
   };
   // 盖子下表面在 z 处的高度（盖子打开时，从底下看），不在范围内返回 null
   const lidBottomAt = (x, z) => {
@@ -210,14 +212,14 @@ export function buildFloor(scene, R, click, obstacles) {
     if (ca < 0.02) return null;
     const sb = (PZ.hinge - z - PZ.lidT * sa) / ca;
     if (sb < 0 || sb > PZ.lidL) return null;
-    return { bot: baseH() + sb * sa - PZ.lidT * ca, s: sb };
+    return { bot: topB() + sb * sa - PZ.lidT * ca, s: sb };
   };
   // 车问：(x,z) 这里车脚下能踩的最高面（不超过 y+step），会不会被挡住，头顶盖子底面多高
   //   above：车在盖子上面那一侧（F.lidAbove）
   F.surface = (x, z, y, step, above = true) => {
     let h = 0, wall = false, ceil = Infinity;
     if (inBase(x, z)) {
-      const t = baseH();
+      const t = topB();
       if (t - y > step) wall = true; else h = Math.max(h, t);
     }
     if (above) {
@@ -234,7 +236,7 @@ export function buildFloor(scene, R, click, obstacles) {
     if (pz.a > Math.PI / 2) return;
     const ca = Math.cos(pz.a);
     const s = Math.max(0.01, (PZ.hinge - z) / Math.max(0.05, ca));
-    const r = (carTop + PZ.lidT - baseH()) / s;
+    const r = (carTop + PZ.lidT - topB()) / s;
     const need = r >= 1 ? Math.PI / 2 + 0.05 : Math.asin(r);
     if (need > pz.a) {
       pz.av = Math.max(pz.av, (need - pz.a) * 25 + Math.abs(speed) * 2.5);
@@ -244,9 +246,10 @@ export function buildFloor(scene, R, click, obstacles) {
   };
   // 车压在盒子或盖子上（每帧调用）：盒子慢慢被压扁，盖子被压下去
   F.carOn = (x, z, y, speed, dt) => {
-    if (inBase(x, z, -0.06) && Math.abs(y - baseH() - (pz.a > 2.8 ? PZ.lidT : 0)) < 0.03) {
+    if (inBase(x, z, -0.06) && Math.abs(y - topB() - (pz.a > 2.8 ? PZ.lidT : 0)) < 0.03) {
+      for (const sl of slices) if ((x - PZ.x - sl.position.x) ** 2 + (z - PZ.z - sl.position.z) ** 2 < 0.3 * 0.3) sl.userData.sq = Math.min(1, sl.userData.sq + dt * 8);   // 车轮压到哪片，哪片立刻扁下去
       const before = pz.sq; pz.sq = Math.min(1, pz.sq + dt * (0.35 + Math.abs(speed) * 0.5));
-      pz.crunch += pz.sq - before; if (pz.crunch > 0.08) { pz.crunch = 0; ev('crunch', 0.6 + pz.sq * 0.4); }
+      for (const th of [0.02, 0.4, 0.8]) if (before < th && pz.sq >= th) ev('squash', 0.5 + th * 0.5);   // 只在压下去的那几下「噗」一声，不再滴滴答答
     }
     const L = lidAt(x, z);
     if (L && pz.a < Math.PI / 2 && Math.abs(y - L.top) < 0.04) {
@@ -254,7 +257,7 @@ export function buildFloor(scene, R, click, obstacles) {
       pz.rest = Math.max(-0.06, pz.rest - dt * 0.12 * (L.s / PZ.lidL));  // 纸板被压出折痕，越压越平
     }
   };
-  F.resetPizza = () => { pz.sq = 0; pz.rest = 0.35; pz.closed = false; pz.av = 0; pz.a = 0.35; };
+  F.resetPizza = () => { for (const sl of slices) sl.userData.sq = 0; pz.sq = 0; pz.rest = 0.35; pz.closed = false; pz.av = 0; pz.a = 0.35; };
   F.clickPizza = () => {
     if (pz.sq > 0.25 || pz.closed) { F.resetPizza(); ev('cardboard', 0.6); return '换了个新的披萨盒'; }
     pz.av = 10; ev('cardboard', 0.8); return null;
@@ -274,7 +277,7 @@ export function buildFloor(scene, R, click, obstacles) {
       pz.a = Math.PI; pz.av = -Math.abs(pz.av) * 0.2; pz.closed = true;
     }
     // 盖子扣下来的时候车正好在盒子上：拍车一下，盖子弹回去
-    if (car && pz.a > 2.2 && pz.av > 0 && inBase(car.x, car.z, 0.05) && car.Y < baseH() + 0.1) {
+    if (car && pz.a > 2.2 && pz.av > 0 && inBase(car.x, car.z, 0.05) && car.Y < topB() + 0.1) {
       pz.a = 2.2; pz.av = -pz.av * 0.4; car.vy = Math.max(car.vy || 0, 1.2); car.air = true; ev('slap', 0.8);
     }
     pz.closed = pz.a > 3.0;
@@ -282,7 +285,7 @@ export function buildFloor(scene, R, click, obstacles) {
     base.scale.y = h / PZ.H;
     hingeG.position.y = h; hingeG.rotation.x = pz.a;
     const shut = Math.max(0, Math.min(1, (pz.a - 2.3) / 0.6));     // 盖子快合上时把披萨压低，免得戳穿盖子
-    for (const sl of slices) { sl.scale.y = (1 - 0.75 * pz.sq) * (1 - 0.6 * shut); sl.position.y = h + 0.003; sl.scale.x = sl.scale.z = 1 + 0.12 * pz.sq; }
+    for (const sl of slices) { const q = Math.max(pz.sq, sl.userData.sq); sl.scale.y = (1 - 0.8 * q) * (1 - 0.6 * shut); sl.position.y = h + 0.03 * sl.scale.y + 0.001; sl.scale.x = sl.scale.z = 1 + 0.12 * q; }   // 披萨底面贴着盒子底，不会陷进去
   }
 
   // ---------------- 物理
@@ -501,6 +504,7 @@ export function buildFloor(scene, R, click, obstacles) {
 // 车能直接开上去的薄东西：地毯（车压在上面，不会陷进去）
 export function groundAt(x, z) {
   if ((x + 1.3) ** 2 + (z - 1.5) ** 2 < 0.7 * 0.7) return 0.04;        // 床边的红色圆地毯
-  if (x > -1.4 && x < 2.6 && z > -2.05 && z < 0.95) return 0.035;      // 中间的大地毯
+  if (x > -1.2 && x < 2.4 && z > -1.85 && z < 0.75) return 0.05;       // 中间的大地毯（里层）
+  if (x > -1.4 && x < 2.6 && z > -2.05 && z < 0.95) return 0.025;      // 大地毯外圈
   return 0;
 }
