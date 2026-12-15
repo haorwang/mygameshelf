@@ -40,15 +40,15 @@ export function buildRoom(scene, camHint) {
   shell.b(T, H, ROOM.D, wallMat, X0 - T / 2, 0, 0);
   shell.b(T, H, ROOM.D, wallMat2, X1 + T / 2, 0, 0);
   shell.b(ROOM.W, H, T, wallMat, 0, 0, Z1 + T / 2);
-  for (const [w, d, x, z] of [[ROOM.W, 0.06, 0, Z0 + 0.03], [ROOM.W, 0.06, 0, Z1 - 0.03], [0.06, ROOM.D, X0 + 0.03, 0], [0.06, ROOM.D, X1 - 0.03, 0]]) shell.b(w, 0.18, d, PAL.white, x, 0, z, false);
+  for (const [w, d, x, z] of [[ROOM.W, 0.06, 0, Z0 + 0.03], [ROOM.W, 0.06, 0, Z1 - 0.03], [0.06, ROOM.D - 0.12, X0 + 0.03, 0], [0.06, ROOM.D - 0.12, X1 - 0.03, 0]]) shell.b(w, 0.18, d, PAL.white, x, 0, z, false);   // 左右两条比前后短一截，墙角不重叠（重叠的面会一闪一闪）
   // 窗框、窗台、窗帘
   shell.rb(WIN.w + 0.3, 0.12, 0.45, 0.03, PAL.white, WIN.x, WIN.y0 - 0.06, Z0 + 0.1);
-  shell.b(WIN.w + 0.2, 0.12, 0.16, PAL.white, WIN.x, WIN.y1, Z0 - 0.1, false);
+  shell.b(WIN.w + 0.2, 0.12, 0.18, PAL.white, WIN.x, WIN.y1 - 0.05, Z0 - 0.1, false);   // 窗框顶压住洞口上沿，不跟墙底面重合
   for (const sx of [-1, 1]) shell.b(0.1, WIN.y1 - WIN.y0, 0.16, PAL.white, WIN.x + sx * (WIN.w / 2 - 0.05), WIN.y0, Z0 - 0.1, false);
-  shell.b(0.07, WIN.y1 - WIN.y0, 0.1, PAL.white, WIN.x, WIN.y0, Z0 - 0.1, false);
+  shell.b(0.07, WIN.y1 - WIN.y0, 0.12, PAL.white, WIN.x, WIN.y0, Z0 - 0.1, false);
   shell.b(WIN.w, 0.07, 0.1, PAL.white, WIN.x, (WIN.y0 + WIN.y1) / 2, Z0 - 0.1, false);
   shell.b(WIN.w + 1.0, 0.06, 0.06, PAL.woodDark, WIN.x + 0.05, WIN.y1 + 0.3, Z0 + 0.15, false);
-  for (const sx of [-1, 1]) for (let i = 0; i < 2; i++) shell.rb(0.17, WIN.y1 + 0.25 - 0.85, 0.14, 0.05, i % 2 ? '#d65745' : '#e8705f', WIN.x + sx * (WIN.w / 2 + 0.06 + i * 0.15), 0.85, Z0 + 0.15 + (i % 2) * 0.05);
+  for (const sx of [-1, 1]) for (let i = 0; i < 2; i++) shell.rb(0.17, WIN.y1 + 0.25 - 0.85, 0.14, 0.05, i % 2 ? '#d65745' : '#e8705f', WIN.x + sx * (WIN.w / 2 + 0.06 + i * 0.15), 0.85 + (i % 2) * 0.015, Z0 + 0.15 + (i % 2) * 0.062);
   // 窗台上：仙人掌、小鸭子
   shell.cyl(0.11, 0.16, PAL.pot, WIN.x - 0.55, WIN.y0, Z0 + 0.15, 10); shell.cyl(0.06, 0.3, '#5f9a4c', WIN.x - 0.55, WIN.y0 + 0.14, Z0 + 0.15, 8);
   shell.ball(0.09, '#ffd23f', WIN.x + 0.5, WIN.y0 + 0.1, Z0 + 0.15, 1); shell.ball(0.06, '#ffd23f', WIN.x + 0.56, WIN.y0 + 0.21, Z0 + 0.17, 1); shell.b(0.05, 0.03, 0.06, PAL.orange, WIN.x + 0.6, WIN.y0 + 0.19, Z0 + 0.22, false);
@@ -61,7 +61,7 @@ export function buildRoom(scene, camHint) {
   out.b(60, 0.2, 40, '#87a55b', 0, -3.2, -26, false);
   out.b(80, 0.1, 30, '#4fa8a8', 0, -3.0, -48, false);
   const houses = [[-9, -12, '#e2a99a', '#b4534a'], [-3.6, -16, '#e8cf86', '#5f8a6a'], [4.5, -13, '#8fb2c9', '#8d8c94'], [10, -17, '#a9cdb6', '#8a5a44'], [-14, -18, '#e7dcc2', '#b4534a']];
-  for (const [x, z, c, r] of houses) { out.b(5, 5, 4, toon(c), x, -3.1, z); out.b(5.6, 0.6, 4.6, r, x, 1.9, z); }
+  houses.forEach(([x, z, c, r], i) => { out.b(5, 5 + i * 0.07, 4, toon(c), x, -3.1, z); out.b(5.6, 0.6, 4.6, r, x, 1.9 + i * 0.07, z); });   // 屋顶高度错开一点，免得叠在一起的屋顶闪
   const winLit = glow('#2f4a63', '#ffd27a', 1.2);
   for (const [x, z] of houses) for (const dx of [-1.4, 1.4]) out.b(0.8, 0.9, 0.05, winLit, x + dx, -0.6, z + 2.03, false);
   for (const [x, z, h] of [[-6, -10, 6], [-1.5, -9.5, 5], [5.5, -11, 6.5], [-3.8, -20, 7]]) {
@@ -90,8 +90,8 @@ export function buildRoom(scene, camHint) {
 
   // ---------------- 地毯
   const rug = new FB();
-  rug.rb(4.0, 0.03, 3.0, 0.01, '#e08a4a', 0.6, 0, -0.55, false);
-  rug.rb(3.6, 0.035, 2.6, 0.01, toon('#f2d38a', { pattern: 'check' }), 0.6, 0, -0.55, false);
+  rug.rb(4.0, 0.025, 3.0, 0.01, '#e08a4a', 0.6, 0, -0.55, false);   // 两层地毯高度拉开（以前只差 5 毫米，边上会闪）
+  rug.rb(3.6, 0.05, 2.6, 0.01, toon('#f2d38a', { pattern: 'check' }), 0.6, 0, -0.55, false);
   const round = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.04, 24), toon('#e04e5b')); round.position.set(-1.3, 0.02, 1.5); round.receiveShadow = true; rug.add(round, false);
   add(rug);
 
@@ -241,15 +241,15 @@ export function buildRoom(scene, camHint) {
   const SX = SHX, SZ = Z0 + 0.32, SW = 1.8, SH = 3.0, SD = 0.62;
   const sh = new FB().at(SX, 0, SZ);
   const wood = toon('#d9a066', { pattern: 'plank' }), woodD = '#8a5a3a', back = toon('#2d3a5c', { pattern: 'peg' });
-  sh.b(SW, 0.14, SD - 0.04, woodD, 0, 0, 0);                                    // 底座
+  sh.b(SW - 0.02, 0.14, SD - 0.04, woodD, 0, 0, 0);                                    // 底座
   for (const sx of [-1, 1]) { sh.b(0.08, SH, SD, wood, sx * (SW / 2 - 0.04), 0, 0); sh.b(0.1, SH, 0.03, woodD, sx * (SW / 2 - 0.04), 0, SD / 2, false); }
   sh.b(SW + 0.12, 0.09, SD + 0.08, wood, 0, SH, 0); sh.b(SW + 0.16, 0.05, SD + 0.1, woodD, 0, SH + 0.09, 0); // 顶板 + 线脚
-  sh.b(SW - 0.16, SH - 0.14, 0.04, back, 0, 0.14, -SD / 2 + 0.03, false);        // 洞洞板背板
+  sh.b(SW - 0.16, SH - 0.14, 0.04, back, 0, 0.14, -SD / 2 + 0.036, false);        // 洞洞板背板
   const LV = [0.14, 0.74, 1.34, 1.94, 2.5];
   const ledC = ['#ff6b9a', '#3fd0ff', '#ffd23f', '#7dff8a'];
   LV.slice(1).forEach((y, k) => {
     sh.b(SW - 0.16, 0.05, SD - 0.06, wood, 0, y, 0);
-    sh.b(SW - 0.16, 0.06, 0.03, woodD, 0, y - 0.01, SD / 2 - 0.03, false);      // 前沿收边
+    sh.b(SW - 0.16, 0.07, 0.03, woodD, 0, y - 0.01, SD / 2 - 0.03, false);      // 前沿收边
     sh.b(SW - 0.24, 0.015, 0.02, glow('#f4efe4', ledC[k], 2.2), 0, y - 0.025, SD / 2 - 0.08, false); // 灯条
   });
   R.shelfLeds = true;
@@ -515,7 +515,7 @@ export function buildRoom(scene, camHint) {
   }
   // ---------------- 收边和小东西
   const det = new FB();
-  for (const [w, d, x, z] of [[ROOM.W, 0.1, 0, Z0 + 0.05], [ROOM.W, 0.1, 0, Z1 - 0.05], [0.1, ROOM.D, X0 + 0.05, 0], [0.1, ROOM.D, X1 - 0.05, 0]]) { det.b(w, 0.1, d, PAL.white, x, H - 0.1, z, false); det.b(w, 0.04, d * 1.6, '#e6dfd0', x, H - 0.14, z, false); }
+  for (const [w, d, x, z] of [[ROOM.W, 0.1, 0, Z0 + 0.05], [ROOM.W, 0.1, 0, Z1 - 0.05], [0.1, ROOM.D, X0 + 0.05, 0], [0.1, ROOM.D, X1 - 0.05, 0]]) { const side = w < 1; det.b(w, 0.1, side ? d - 0.2 : d, PAL.white, x, H - 0.1, z, false); det.b(side ? w * 1.6 : w, 0.04, side ? d - 0.32 : d * 1.6, '#e6dfd0', x + (side ? Math.sign(-x) * 0.03 : 0), H - 0.14, z, false); }   // 左右两条在墙角让开前后两条
   det.b(0.1, 0.16, 0.02, PAL.white, 0.75, 1.3, Z1 - 0.01, false);
   det.b(0.12, 0.12, 0.02, PAL.white, TVX - 1.2, 0.25, Z0 + 0.01, false);
   det.rb(0.5, 0.06, 0.1, 0.02, PAL.white, TVX - 1.05, 0, Z0 + 0.95); for (let i = 0; i < 3; i++) det.b(0.05, 0.03, 0.05, PAL.black, TVX - 1.2 + i * 0.12, 0.06, Z0 + 0.95, false);

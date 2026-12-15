@@ -281,26 +281,29 @@ function drawTv(t, dt) {
 // 画架在屏幕上投影够大、并且大致朝着镜头时，纸就贴在画布中间（纸可以比画板宽一点，像真的夹在上面）；否则停靠到角落
 const AW = 180, AH = 150, MS = 7, MT = 20, ad = $('ad'), toCam = new THREE.Vector3();
 const PAPER0 = [R.adPaper.w, R.adPaper.h];
+// 画板上的广告纸：大小只在「躺在床上」视角定一次（正好比 180×150 的广告大一圈），之后钉死在画板上，换视角不再变。
+// 别的视角里，纸在屏幕上装得下广告、又不至于大太多，广告就贴在纸上；否则广告收到右上角。窗口大小变了才重新量。
+let paperLock = null;
+addEventListener('resize', () => { paperLock = null; });
 function placeAd() {
   let at = null;
   const AP = R.adPaper;
   if (state === 'room') {
     toCam.copy(cam.position).sub(R.adCenter).normalize();
     if (R.adNormal.dot(toCam) > 0.75) {
-      // 先量一下纸上 1 米在屏幕上有多少像素，再把纸调到「广告 + 四周一圈纸边（顶上宽一点放图钉夹子）」
       const pc = P.project(AP.at(0, 0), new THREE.Vector3());
       const px = P.project(AP.at(0.1, 0), new THREE.Vector3()), py = P.project(AP.at(0, 0.1), new THREE.Vector3());
       const kx = Math.hypot(px.x - pc.x, px.y - pc.y) * 10, ky = Math.hypot(py.x - pc.x, py.y - pc.y) * 10;
       const wantW = (AW + MS * 2) / kx, wantH = (AH + MS + MT) / ky;
-      if (pc.z < 1.35 && wantW <= AP.maxW && wantH <= AP.maxH) {
-        if (Math.abs(AP.w - wantW) > 0.002 || Math.abs(AP.h - wantH) > 0.002) AP.set(wantW, wantH);
-        const c = P.project(AP.at(0, -(MT - MS) / 2 / ky), new THREE.Vector3());
+      if (!paperLock && view === 'bed' && !tw && pc.z < 1.35 && wantW <= AP.maxW && wantH <= AP.maxH) { paperLock = [wantW, wantH]; AP.set(wantW, wantH); }
+      if (paperLock && pc.z < 1.35 && wantW <= paperLock[0] * 1.02 && wantH <= paperLock[1] * 1.02 && wantW > paperLock[0] * 0.6) {
+        // 广告放在纸的下半部分中间：纸顶上留给图钉和夹子
+        const c = P.project(AP.at(0, AP.h / 2 - (MT + AH / 2) / ky), new THREE.Vector3());
         const l = Math.round(c.x - AW / 2), t = Math.round(c.y - AH / 2);
         if (l > 4 && t > 56 && l + AW < innerWidth - 4 && t + AH < innerHeight - 60) at = { l, t };
       }
     }
   }
-  if (!at && (AP.w !== PAPER0[0] || AP.h !== PAPER0[1])) AP.set(PAPER0[0], PAPER0[1]);
   if (at) { ad.className = 'canvas'; ad.style.cssText = `left:${at.l}px;top:${at.t}px`; }
   else { ad.className = 'dock'; ad.style.cssText = ''; }
 }
@@ -309,17 +312,35 @@ function placeAd() {
 let AC = null; function audio() { try { AC = AC || new AudioContext(); } catch (e) {} }
 function beep(f, d, type = 'square', v = 0.05) { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + d); }
 function click8() { beep(180, 0.06, 'square', 0.08); setTimeout(() => beep(880, 0.08), 80); setTimeout(() => beep(1320, 0.2), 160); }
-function meow() { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(700, AC.currentTime); o.frequency.linearRampToValueAtTime(1100, AC.currentTime + 0.15); o.frequency.linearRampToValueAtTime(600, AC.currentTime + 0.4); g.gain.value = 0.06; g.gain.linearRampToValueAtTime(0.0001, AC.currentTime + 0.45); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.5); }
+// 小猫的声音：锯齿波当声带，两个带通滤波器当嘴巴（「咪—啊—呜」嘴型从合到开再到合），加一点颤音，听起来像真的「喵」
+function catVoice(at, dur, f0, f1, f2, open, v) {
+  const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), mix = AC.createGain();
+  o.type = 'sawtooth'; o2.type = 'triangle';
+  for (const x of [o, o2]) { x.frequency.setValueAtTime(f0, at); x.frequency.linearRampToValueAtTime(f1, at + dur * 0.3); x.frequency.linearRampToValueAtTime(f1 * 0.95, at + dur * 0.6); x.frequency.exponentialRampToValueAtTime(f2, at + dur); }
+  o2.detune.value = 1200; const g2 = AC.createGain(); g2.gain.value = 0.25;
+  const vib = AC.createOscillator(), vg = AC.createGain(); vib.frequency.value = 7; vg.gain.value = f1 * 0.02; vib.connect(vg); vg.connect(o.frequency); vg.connect(o2.frequency);
+  const fA = AC.createBiquadFilter(), fB = AC.createBiquadFilter(), lp = AC.createBiquadFilter();
+  fA.type = fB.type = 'bandpass'; fA.Q.value = 5; fB.Q.value = 7; lp.type = 'lowpass'; lp.frequency.value = 3800;
+  fA.frequency.setValueAtTime(500, at); fA.frequency.linearRampToValueAtTime(500 + 800 * open, at + dur * 0.35); fA.frequency.linearRampToValueAtTime(650, at + dur);
+  fB.frequency.setValueAtTime(1500, at); fB.frequency.linearRampToValueAtTime(1500 + 1100 * open, at + dur * 0.35); fB.frequency.linearRampToValueAtTime(1200, at + dur);
+  o.connect(mix); o2.connect(g2).connect(mix); mix.connect(fA); mix.connect(fB); fA.connect(lp); fB.connect(lp); lp.connect(g).connect(AC.destination);
+  g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + 0.05); g.gain.setValueAtTime(v * 0.85, at + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  for (const x of [o, o2, vib]) { x.start(at); x.stop(at + dur + 0.05); }
+  return g;
+}
+function meow() { catSound('meow'); }
 function catSound(k) {
   if (!AC) return; const now = AC.currentTime;
   if (k === 'hiss') {   // 哈气：一段滤过的白噪声
     const n = AC.createBuffer(1, AC.sampleRate * 0.6, AC.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
     const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = n; f.type = 'highpass'; f.frequency.value = 2500; g.gain.value = 0.12; src.connect(f).connect(g).connect(AC.destination); src.start(); return;
   }
-  const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle';
-  if (k === 'mrrp') { o.frequency.setValueAtTime(420, now); o.frequency.linearRampToValueAtTime(620, now + 0.12); g.gain.setValueAtTime(0.05, now); g.gain.linearRampToValueAtTime(0.0001, now + 0.2); o.start(); o.stop(now + 0.22); }
-  else { o.frequency.setValueAtTime(700, now); o.frequency.linearRampToValueAtTime(1100, now + 0.15); o.frequency.linearRampToValueAtTime(600, now + 0.45); g.gain.setValueAtTime(0.06, now); g.gain.linearRampToValueAtTime(0.0001, now + 0.5); o.start(); o.stop(now + 0.52); }
-  o.connect(g).connect(AC.destination);
+  if (k === 'mrrp') {   // 被吵醒：短短的「咕噜—喵？」，带一点打颤
+    const g = catVoice(now, 0.32, 420, 640, 600, 0.5, 0.16);
+    const am = AC.createOscillator(), ag = AC.createGain(); am.frequency.value = 26; ag.gain.value = 0.06; am.connect(ag).connect(g.gain); am.start(now); am.stop(now + 0.18);
+    return;
+  }
+  catVoice(now, 0.7, 520, 780, 440, 1, 0.2);   // 「喵——」
 }
 // 玩具和乐器的小音效（全是现场合成的，不用音频文件）
 function tone(f, at, d, type = 'square', v = 0.05) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(0.0001, at + d); o.connect(g).connect(AC.destination); o.start(at); o.stop(at + d + 0.02); }
@@ -349,6 +370,7 @@ R.floor.onEvent = (k, s) => {
   else if (k === 'paper') noise(n, 0.12, 'bandpass', 2600, 0.12 * v);
   else if (k === 'soft') noise(n, 0.08, 'lowpass', 700, 0.12 * v);
   else if (k === 'cardboard') { noise(n, 0.1, 'bandpass', 900, 0.3 * v); tone(140, n, 0.08, 'triangle', 0.05 * v); }
+  else if (k === 'squash') { noise(n, 0.22, 'lowpass', 700, 0.35 * v); tone(95, n, 0.16, 'sine', 0.08 * v); }
   else if (k === 'crunch') { noise(n, 0.07, 'bandpass', 1400, 0.4 * v); noise(n + 0.05, 0.06, 'bandpass', 2200, 0.3 * v); }
   else if (k === 'slap') { noise(n, 0.14, 'lowpass', 600, 0.7 * v); tone(85, n, 0.18, 'sine', 0.2 * v); }
 };
@@ -384,8 +406,8 @@ function frame(now) {
     P.setFisheye(P.fo + (THREE.MathUtils.degToRad(68) - P.fo) * Math.min(1, dt * 3));
   }
   engineTick();
-  // 手持感：镜头轻微漂
-  cam.position.copy(camPos).add(new THREE.Vector3(Math.sin(t * 0.5) * 0.03, Math.sin(t * 0.7) * 0.02, 0));
+  // 镜头不再「手持漂移」：像素画面里镜头一动，所有边缘都会一闪一闪地爬
+  cam.position.copy(camPos);
   cam.up.copy(camUp); cam.lookAt(camLook); cam.updateMatrixWorld();
   for (const c of carts) {
     const a = c.userData.anim; if (!a) continue;
@@ -419,7 +441,7 @@ function musicFx(t, dt) {
   R.amp.cone.scale.set(1 + b * 0.08, 1 + b * 0.08, 1 + b * 1.5); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
   if (knobT > 0) { knobT -= dt; R.amp.knobs.forEach((k, i) => { k.rotation.y += dt * (i === 3 ? 9 : 2); }); }
   nodK += ((on ? 1 : 0) - nodK) * Math.min(1, dt * 3);
-  if (nodK > 0.01) { const ph = MUSIC.phase(); boy.head.rotation.x += Math.abs(Math.sin(ph * Math.PI)) * 0.14 * nodK; boy.headTilt.rotation.z += Math.sin(ph * Math.PI * 2 / 2) * 0.06 * nodK; }
+  if (nodK > 0.01) { const ph = MUSIC.phase(); boy.head.rotation.x -= Math.abs(Math.sin(ph * Math.PI)) * 0.035 * nodK; boy.headTilt.rotation.z += Math.sin(ph * Math.PI) * 0.018 * nodK; }   // 跟着拍子往上抬头、左右轻晃（往下点会撞到手里的手柄）
   const base = new THREE.Vector3(); R.amp.g.getWorldPosition(base);
   noteT -= dt; if (on && noteT <= 0) { noteT = 0.55; const n = notes.find(n => n.t > 2.2); if (n) { n.t = 0; n.x = (Math.random() - 0.5) * 0.4; n.z = (Math.random() - 0.5) * 0.3; } }
   for (const n of notes) { n.t += dt; n.s.visible = n.t < 2.2; if (!n.s.visible) continue; n.s.position.set(base.x - 0.25 + n.z, 0.75 + n.t * 0.45, base.z + n.x + Math.sin(n.t * 3 + n.x * 10) * 0.08); n.s.material.opacity = Math.min(1, n.t * 4) * Math.min(1, (2.2 - n.t) * 1.5); }
