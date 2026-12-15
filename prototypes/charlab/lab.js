@@ -3,8 +3,7 @@
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
 import { FisheyePixel } from './pipeline.js';
 import { toon, box } from './kit.js';
-import { kidA, kidB, kidC, animateKid } from './kids.js';
-import { Boy } from './boyv6.js';
+import { Boy, BODIES, CAPS } from './boyc.js';
 import { Cat } from './cats.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,26 +17,25 @@ const floor = new THREE.Mesh(box(18, 0.1, 22), toon('#c99566', { pattern: 'plank
 const wall = new THREE.Mesh(box(16, 6, 0.2), toon('#9fd3c7', { pattern: 'stars' })); wall.position.set(0, 3, -1.6); wall.receiveShadow = true; scene.add(wall);
 const base = new THREE.Mesh(box(16, 0.16, 0.06), toon('#f4efe4')); base.position.set(0, 0.0, -1.48); scene.add(base);
 
-// ---------------- 男孩
-const XS = [-3.45, -1.15, 1.15, 3.45], XC = [-2.45, -0.82, 0.82, 2.45], ZC = 1.7;
-const kids = [
-  { id: 'A', name: '普通少年', sub: '5.5 头身 · 瘦高 · 宽大卫衣 + 工装裤 · 脖子挂耳机', g: kidA() },
-  { id: 'B', name: '卡通少年', sub: '4.5 头身 · 像动画电影里的小孩 · 雀斑、手脚偏大', g: kidB(), rec: true },
-  { id: 'C', name: '公仔方头', sub: '3.5 头身 · 圆角方块脑袋，像搪胶小公仔', g: kidC() },
-  { id: 'D', name: '现在这版', sub: '约 2.5 头身 · 大圆头（对照用）', boy: new Boy() }
-];
-for (const [i, k] of kids.entries()) {
-  const root = k.g ? k.g.root : k.boy.root;
-  if (k.boy) { root.scale.setScalar(0.85); k.boy.pad.visible = false; k.boy.wave = 0; k.boy.look = 0; }
-  root.position.set(XS[i], 0, -0.3); root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.userData.pick = { kind: 'kid', i }; } });
-  scene.add(root);
+// ---------------- 男孩：同一个方头 + 参考图那套衣服，四种身材站一排；帽子用上面的按钮一起换
+const XS = [-2.55, -0.85, 0.85, 2.55], XC = [0], ZC = 1.7;
+let capNow = 'back';
+const kids = Object.entries(BODIES).map(([id, b], i) => ({ id: String(i + 1), key: id, name: b.name, sub: '', rec: id === 'box' }));
+function buildKids(cap) {
+  capNow = cap;
+  kids.forEach((k, i) => {
+    if (k.boy) scene.remove(k.boy.root);
+    const b = new Boy({ body: k.key, cap }); b.standing = true; b.wave = 0; b.look = 0; k.boy = b;
+    const bd = BODIES[k.key], tall = bd.hipY + bd.th + 0.54 + 0.12;
+    k.sub = `约 ${(tall / 0.54).toFixed(1)} 头身 · ${CAPS[cap]}`; if (k.el) k.el.querySelector('small').textContent = k.sub;
+    b.root.position.set(XS[i], 0, -0.3); b.root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.userData.pick = { kind: 'kid', i }; } });
+    scene.add(b.root);
+  });
 }
-// ---------------- 猫
+buildKids('back');
+// ---------------- 猫：选定的那只（3 号大头幼猫的身形 + 2 号三花毛色）
 const cats = [
-  { id: '1', name: '豆豆眼胖橘', sub: '黑豆眼带两颗高光 · 圆滚滚 · 短腿', c: new Cat({ eyes: 'bead', head: 1.15, leg: 0.85 }), rec: true },
-  { id: '2', name: '眯眯眼三花', sub: '平时笑眯眯，被逗才睁眼', c: new Cat({ eyes: 'happy', base: '#fbf3e6', stripe: null, belly: '#ffffff', patches: [['#f2a541', 0, 3, 12, 15], ['#2a2933', 21, 20, 11, 12], ['#f2a541', 22, 35, 10, 9]], headPatches: [['#f2a541', -0.01, 0.07, 0.06, 0.07], ['#2a2933', -0.01, 0.075, -0.06, 0.065]] }) },
-  { id: '3', name: '小黑点灰猫', sub: '最简单的小黑点眼 · 大头小幼猫', c: new Cat({ eyes: 'dot', base: '#a3a8b6', stripe: '#878c9b', belly: '#eef0f4', head: 1.3, body: 0.85, leg: 0.8, earS: 1.15 }) },
-  { id: '4', name: '大眼奶牛猫', sub: '黑白奶牛花 · 黄绿色圆眼珠', c: new Cat({ eyes: 'big', base: '#2f2d3a', stripe: null, belly: '#fbf6ea', eyeColor: '#c9dc5a', head: 1.1 }) }
+  { id: '猫', name: '大头三花', sub: '3 号的身形 + 2 号的毛色 · 已放进房间', c: new Cat({ eyes: 'dot', head: 1.3, body: 0.85, leg: 0.8, earS: 1.15, base: '#fbf3e6', stripe: null, belly: '#ffffff', patches: [['#f2a541', 0, 3, 12, 15], ['#2a2933', 21, 20, 11, 12], ['#f2a541', 22, 35, 10, 9]], headPatches: [['#f2a541', -0.01, 0.07, 0.06, 0.07], ['#2a2933', -0.01, 0.075, -0.06, 0.065]], earColors: ['#2a2933', '#f2a541'], tailColors: ['#fbf3e6', '#f2a541', '#fbf3e6', '#2a2933', '#2a2933', '#f2a541', '#f2a541'] }), rec: true }
 ];
 for (const [i, k] of cats.entries()) {
   const c = k.c; c.baseYaw = -Math.PI / 2 + 0.45; c.root.position.set(XC[i], 0, ZC); c.root.scale.setScalar(1.25);
@@ -52,7 +50,7 @@ const cam = P.camera;
 let shot = 'all';
 const SHOTS = {   // 镜头位置、看向、鱼眼半角（横屏 / 竖屏）
   all:  { pos: [0, 1.5, 8.4], look: [0, 1.0, 0.2], fo: 30, posP: [0, 1.6, 14], foP: 38 },
-  kids: { pos: [0, 1.3, 7.3], look: [0, 1.1, -0.3], fo: 32, posP: [0, 1.4, 11], foP: 40 },
+  kids: { pos: [0, 1.05, 5.3], look: [0, 0.82, -0.3], fo: 33, posP: [0, 1.2, 9], foP: 42 },
   cats: { pos: [0, 1.2, 6.6], look: [0, 0.45, ZC], fo: 36, posP: [0, 0.95, 9.5], foP: 46 }
 };
 const camPos = new THREE.Vector3(...SHOTS.all.pos), camLook = new THREE.Vector3(...SHOTS.all.look); let camFo = 30;
@@ -74,7 +72,7 @@ function placeLabels() {
   kids.forEach(k => { (k.g ? k.g.root : k.boy.root).visible = showK; k.el.style.display = showK ? '' : 'none'; });
   cats.forEach(k => { k.c.root.visible = showC; k.el.style.display = showC ? '' : 'none'; });
   const v = new THREE.Vector3(), o = new THREE.Vector3();
-  kids.forEach((k, i) => { P.project(v.set(XS[i], 2.55, -0.3), o); k.el.style.transform = `translate(${o.x}px,${o.y}px) translate(-50%,-100%)`; });
+  kids.forEach((k, i) => { P.project(v.set(XS[i], 1.95, -0.3), o); k.el.style.transform = `translate(${o.x}px,${o.y}px) translate(-50%,-100%)`; });
   cats.forEach((k, i) => { P.project(v.set(XC[i], 0, ZC + 0.45), o); k.el.style.transform = `translate(${o.x}px,${o.y}px) translate(-50%,8px)`; });
 }
 
@@ -82,6 +80,7 @@ function placeLabels() {
 let yaw = 0, yawT = 0;
 document.querySelectorAll('[data-yaw]').forEach(b => b.onclick = () => { yawT = +b.dataset.yaw; document.querySelectorAll('[data-yaw]').forEach(x => x.classList.toggle('on', x === b)); });
 document.querySelectorAll('[data-shot]').forEach(b => b.onclick = () => { shot = b.dataset.shot; document.querySelectorAll('[data-shot]').forEach(x => x.classList.toggle('on', x === b)); });
+document.querySelectorAll('[data-cap]').forEach(b => b.onclick = () => { buildKids(b.dataset.cap); document.querySelectorAll('[data-cap]').forEach(x => x.classList.toggle('on', x === b)); });
 $('sit').onclick = () => cats.forEach(k => k.c.go([['sit', 1e9]]));
 let AC = null;
 function sound(kind) {
@@ -96,7 +95,7 @@ cv.addEventListener('click', e => {
   const h = ray.intersectObjects(scene.children, true).find(x => x.object.userData.pick); if (!h) return;
   const p = h.object.userData.pick;
   if (p.kind === 'cat') { const c = cats[p.i].c; if (c.state === 'sit' && c.t > 1e8) c.state = 'alert'; sound(c.poke()); }
-  else { const k = kids[p.i]; if (k.g) k.g.wave = 2; else k.boy.wave = 2; }
+  else kids[p.i].boy.wave = 2;
 });
 cv.addEventListener('mousemove', e => {
   P.rayDir(e.clientX, e.clientY, dir); ray.set(cam.position, dir);
@@ -111,19 +110,11 @@ function frame(now) {
   yaw += (yawT - yaw) * Math.min(1, dt * 6);
   { const T = camTarget(), a = Math.min(1, dt * 4); camPos.lerp(T.p, a); camLook.lerp(T.l, a); camFo += (T.f - camFo) * a; frameCam(false); }
   ac += dt; const step = ac >= 0.1; const k = ac; if (step) ac = 0;
-  kids.forEach((kd, i) => {
-    if (kd.g) { kd.g.root.rotation.y = yaw; if (step) animateKid(kd.g, t, k); }
-    else {
-      const b = kd.boy; b.root.rotation.y = yaw; b.update(t, dt, null);
-      // 现在这版是坐姿模型，这里让它站直
-      b.legL.rotation.set(0, 0, 0.03); b.legR.rotation.set(0, 0, -0.03); b.hips.position.y = 0; b.upper.position.y = Math.round(Math.sin(t * 2.4) * 2) * 0.006; b.upper.rotation.set(0, 0, 0); b.head.rotation.set(0, 0, 0);
-      if (b.wave <= 0) { b.armL.rotation.set(0, 0, -0.1); b.armR.rotation.set(0, 0, 0.1); }
-    }
-  });
+  kids.forEach(kd => { kd.boy.root.rotation.y = yaw; kd.boy.update(t, dt, null); });
   cats.forEach(kc => { kc.c.baseYaw = -Math.PI / 2 + 0.45 + yaw; kc.c.update(t, dt, cam); });
   P.render(scene, grade, null);
   placeLabels();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__lab = { kids, cats, setYaw: (v) => { yawT = yaw = v; }, shot: (v) => { shot = v; frameCam(true); } };
+window.__lab = { kids, cats, buildKids, setYaw: (v) => { yawT = yaw = v; }, shot: (v) => { shot = v; frameCam(true); } };

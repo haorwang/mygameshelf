@@ -86,7 +86,7 @@ export class Cat {
     this.ears = [];
     for (const sz of [-1, 1]) {
       const ear = new THREE.Group(); ear.position.set(0.0, 0.085, sz * 0.068); ear.rotation.x = sz * 0.3; hd.add(ear);
-      ear.scale.setScalar(o.earS); ear.add(M(new THREE.ConeGeometry(0.048, 0.1, 4).rotateY(Math.PI / 4), O_, 0, 0.045, 0));
+      ear.scale.setScalar(o.earS); ear.add(M(new THREE.ConeGeometry(0.048, 0.1, 4).rotateY(Math.PI / 4), (o.earColors && o.earColors[sz < 0 ? 0 : 1]) || O_, 0, 0.045, 0));
       ear.add(M(new THREE.ConeGeometry(0.028, 0.065, 4).rotateY(Math.PI / 4), PINK, 0.014, 0.038, 0, false));
       ear.userData.sz = sz; this.ears.push(ear);
     }
@@ -99,7 +99,7 @@ export class Cat {
     for (let i = 0; i < 7; i++) {
       const s = new THREE.Group(); s.position.set(px, py, 0); parent.add(s); this.tail.push(s);
       const r = 0.042 - i * 0.002, tip = i >= 5;
-      const c1 = M(new THREE.CylinderGeometry(r, r, 0.075, 8).rotateZ(Math.PI / 2), tip ? OD_ : (i % 2 ? OD_ : O_), -0.035, 0, 0), c2 = M(ball(r, 1, 1, 1, 8), tip ? OD_ : O_, -0.072, 0, 0);
+      const tc = o.tailColors && o.tailColors[i], c1 = M(new THREE.CylinderGeometry(r, r, 0.075, 8).rotateZ(Math.PI / 2), tc || (tip ? OD_ : (i % 2 ? OD_ : O_)), -0.035, 0, 0), c2 = M(ball(r, 1, 1, 1, 8), tc || (tip ? OD_ : O_), -0.072, 0, 0);
       s.add(c1, c2); s.userData.meshes = [c1, c2];
       parent = s; px = -0.072; py = 0;
     }

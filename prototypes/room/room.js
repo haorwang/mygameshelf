@@ -336,7 +336,11 @@ export function buildRoom(scene, camHint) {
   add(bed);
   // 猫：橘猫，蜷成一团睡在被子上，尾巴绕到前面，肚子一起一伏
   buildToys(scene, R, click);
-  const catObj = new Cat(); catObj.baseYaw = -1.25; catObj.root.position.set(BEDX + 0.3, 0.78, BEDZ - 0.95); catObj.root.rotation.y = -1.25;
+  const catObj = new Cat({   // 用户 12-15 选的：3 号小黑点大头幼猫的身形 + 2 号三花的毛色
+    eyes: 'dot', head: 1.3, body: 0.85, leg: 0.8, earS: 1.15, base: '#fbf3e6', stripe: null, belly: '#ffffff',
+    patches: [['#f2a541', 0, 3, 12, 15], ['#2a2933', 21, 20, 11, 12], ['#f2a541', 22, 35, 10, 9]],
+    headPatches: [['#f2a541', -0.01, 0.07, 0.06, 0.07], ['#2a2933', -0.01, 0.075, -0.06, 0.065]],
+    earColors: ['#2a2933', '#f2a541'], tailColors: ['#fbf3e6', '#f2a541', '#fbf3e6', '#2a2933', '#2a2933', '#f2a541', '#f2a541'] }); catObj.baseYaw = -1.25; catObj.root.position.set(BEDX + 0.3, 0.78, BEDZ - 0.95); catObj.root.rotation.y = -1.25;
   const cat = { g: catObj.root }; click(cat, 'cat', '猫 · 在睡觉，逗逗它？');
   scene.add(catObj.root); R.cat = cat; R.catObj = catObj;
 

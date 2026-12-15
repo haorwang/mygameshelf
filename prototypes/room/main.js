@@ -47,7 +47,7 @@ setInterval(() => { if (autoTime && localTod() !== tod) setTime(localTod()); }, 
 const grade = new THREE.Vector3(1, 1, 1);
 
 // ---------------- 男孩
-const boy = new Boy(); boy.root.scale.setScalar(0.85);
+const boy = new Boy(); boy.root.scale.setScalar(boy.scaleRec ?? 0.85);
 { const [bx, bz] = LAYOUT.bean, f = Math.atan2(LAYOUT.boyFace[0] - bx, LAYOUT.boyFace[1] - bz); boy.root.position.set(bx - Math.sin(f) * 0.1, 0.5, bz - Math.cos(f) * 0.1); boy.root.rotation.y = f; }
 scene.add(boy.root);
 boy.root.traverse(o => { if (o.isMesh) o.userData.hitParent = boy.root; });

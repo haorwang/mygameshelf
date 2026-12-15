@@ -1,3 +1,5 @@
+// 小猫草稿（可调参数版）：同一套骨架，换眼睛画法、毛色、头身比例，用来挑长相。
+// 原来那版的竖瞳显得凶，这里四种眼睛都是圆的：豆豆眼 / 眯眯眼 / 大眼幼猫 / 小黑点。
 // 橘猫：有骨架的小猫（身子、四条腿、脖子+头、耳朵、七节尾巴），按「姿势」混合过渡，10fps 步进。
 // 逗它（点它）时像真猫一样一级一级反应：
 //   睡觉 → 抬头看你、眨眼（咕噜一声）→ 再逗：站起来、伸个大懒腰打哈欠、坐下来慢慢眨眼看你
@@ -17,57 +19,65 @@ const POSES = {
 };
 
 export class Cat {
-  constructor() {
+  constructor(opt = {}) {
+    this.opt = Object.assign({ eyes: 'bead', base: O, stripe: OD, belly: CREAM, patches: [], head: 1, body: 1, leg: 1, earS: 1, eyeColor: '#e8c04a' }, opt);
     this.root = new THREE.Group();
     this.pose = { ...POSES.sleep }; this.state = 'sleep'; this.t = 0; this.queue = []; this.lastPoke = -9; this.yawOff = 0; this.yawTarget = 0;
     this.ac = 0; this.blinkT = 3; this.earT = 2; this.swat = 0; this.headYaw = 0; this.time = 0;
     this.build();
   }
   build() {
+    const o = this.opt, O_ = o.base, OD_ = o.stripe || o.base, CR_ = o.belly;
     const M = (g, c, x = 0, y = 0, z = 0, cast = true) => { const m = new THREE.Mesh(g, typeof c === 'string' ? toon(c) : c); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; return m; };
     const ball = (r, sx = 1, sy = 1, sz = 1, seg = 14) => { const g = new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)); g.scale(sx, sy, sz); return g; };
     // 虎斑：沿身长一圈一圈的深橘条纹，肚皮奶油色
     const tabby = canvasTex(32, 48, g => {
-      g.fillStyle = O; g.fillRect(0, 0, 32, 48);
-      g.fillStyle = OD; for (let y = 4; y < 44; y += 5) { g.fillRect(0, y, 32, 2); g.fillRect(((y * 7) % 13), y + 2, 4, 1); }
-      g.fillStyle = CREAM; g.fillRect(12, 0, 9, 48);
+      g.fillStyle = O_; g.fillRect(0, 0, 32, 48);
+      if (o.stripe) { g.fillStyle = OD_; for (let y = 4; y < 44; y += 5) { g.fillRect(0, y, 32, 2); g.fillRect(((y * 7) % 13), y + 2, 4, 1); } }
+      for (const [c, x, y, w, h] of o.patches) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+      g.fillStyle = CR_; g.fillRect(12, 0, 9, 48);
     });
     const coat = toon('#ffffff', { map: tabby, unique: true });
     this.body = new THREE.Group(); this.root.add(this.body);
     const tg = new THREE.SphereGeometry(1, 18, 12); tg.rotateZ(Math.PI / 2); tg.rotateX(Math.PI); tg.scale(0.3, 0.155, 0.165);
-    this.torso = M(tg, coat); this.body.add(this.torso);
-    this.body.add(M(ball(0.11, 1, 1.05, 1.15), O, 0.18, 0.01, 0));                // 胸口
-    this.body.add(M(ball(0.08, 0.9, 1, 1.2), CREAM, 0.24, -0.03, 0, false));      // 白围兜
-    this.body.add(M(ball(0.12, 1.1, 1, 1.05), O, -0.17, 0.0, 0));                // 屁股
+    this.torso = M(tg, coat); this.body.add(this.torso); this.body.scale.set(o.body, 1, 1);
+    this.body.add(M(ball(0.11, 1, 1.05, 1.15), O_, 0.18, 0.01, 0));                // 胸口
+    this.body.add(M(ball(0.08, 0.9, 1, 1.2), CR_, 0.24, -0.03, 0, false));      // 白围兜
+    this.body.add(M(ball(0.12, 1.1, 1, 1.05), O_, -0.17, 0.0, 0));                // 屁股
     // 四条腿：枢轴在肩膀/胯，腿朝 -y，白色小爪子
     this.legs = {};
     for (const [k, x, z, thick] of [['fl', 0.17, 0.075, 0.042], ['fr', 0.17, -0.075, 0.042], ['bl', -0.18, 0.085, 0.05], ['br', -0.18, -0.085, 0.05]]) {
-      const L = new THREE.Group(); L.position.set(x, -0.04, z); this.body.add(L); this.legs[k] = L;
-      if (k[0] === 'b') L.add(M(ball(0.08, 1.1, 1.2, 0.8), O, -0.01, -0.03, 0));
-      L.add(M(new THREE.CylinderGeometry(thick, thick * 0.85, 0.17, 8), O, 0, -0.1, 0));
-      L.add(M(ball(0.045, 1.3, 0.7, 1.05, 10), CREAM, 0.015, -0.19, 0));
+      const L = new THREE.Group(); L.position.set(x, -0.04, z); this.body.add(L); this.legs[k] = L; L.scale.set(1 / o.body, o.leg, 1);
+      if (k[0] === 'b') L.add(M(ball(0.08, 1.1, 1.2, 0.8), O_, -0.01, -0.03, 0));
+      L.add(M(new THREE.CylinderGeometry(thick, thick * 0.85, 0.17, 8), O_, 0, -0.1, 0));
+      L.add(M(ball(0.045, 1.3, 0.7, 1.05, 10), CR_, 0.015, -0.19, 0));
       for (const dz of [-0.02, 0, 0.02]) L.add(M(ball(0.008, 1, 1, 1, 4), PINK, 0.058, -0.2, dz, false));
     }
     // 头
     this.neck = new THREE.Group(); this.neck.position.set(0.27, 0.07, 0); this.body.add(this.neck);
     this.head = new THREE.Group(); this.head.rotation.order = 'YZX'; this.neck.add(this.head);
-    const hd = new THREE.Group(); hd.position.set(0.07, 0.04, 0); this.head.add(hd);
-    hd.add(M(ball(0.13, 0.95, 0.86, 1.05, 16), O));
-    for (const sz of [-1, 1]) hd.add(M(ball(0.06, 0.9, 0.85, 1, 10), O, 0.03, -0.045, sz * 0.085));       // 腮帮子毛
-    for (const [dy, dz, a] of [[0.105, 0, 0], [0.1, -0.035, 0.25], [0.1, 0.035, -0.25]]) { const s = M(new THREE.BoxGeometry(0.06, 0.015, 0.015), OD, 0.03, dy, dz, false); s.rotation.set(a, 0, -0.5); hd.add(s); }   // 额头 M 字纹
-    for (const sz of [-1, 1]) hd.add(M(ball(0.042, 0.9, 0.75, 1, 10), CREAM, 0.105, -0.035, sz * 0.03, false));  // 鼓鼓的嘴套
-    hd.add(M(ball(0.03, 0.9, 0.7, 1, 8), CREAM, 0.1, -0.075, 0, false));
+    const hd = new THREE.Group(); hd.position.set(0.07, 0.04, 0); hd.scale.set(o.head / o.body, o.head, o.head); this.head.add(hd);
+    hd.add(M(ball(0.13, 0.95, 0.86, 1.05, 16), O_));
+    for (const sz of [-1, 1]) hd.add(M(ball(0.06, 0.9, 0.85, 1, 10), O_, 0.03, -0.045, sz * 0.085));       // 腮帮子毛
+    if (o.stripe) for (const [dy, dz, a] of [[0.105, 0, 0], [0.1, -0.035, 0.25], [0.1, 0.035, -0.25]]) { const s = M(new THREE.BoxGeometry(0.06, 0.015, 0.015), OD_, 0.03, dy, dz, false); s.rotation.set(a, 0, -0.5); hd.add(s); }   // 额头 M 字纹
+    for (const sz of [-1, 1]) hd.add(M(ball(0.042, 0.9, 0.75, 1, 10), CR_, 0.105, -0.035, sz * 0.03, false));  // 鼓鼓的嘴套
+    hd.add(M(ball(0.03, 0.9, 0.7, 1, 8), CR_, 0.1, -0.075, 0, false));
     hd.add(M(new THREE.ConeGeometry(0.018, 0.02, 3).rotateZ(Math.PI / 2 + Math.PI).rotateX(Math.PI / 2), PINK, 0.142, -0.012, 0, false));
-    // 眼睛：睁眼是琥珀色眼珠 + 竖瞳 + 高光；闭眼是一道弯弯的线
+    // 眼睛（四种画法，都不用竖瞳）：bead 豆豆眼 / happy 眯眯眼 / big 大眼幼猫 / dot 小黑点
     this.eyeOpen = []; this.eyeShut = [];
     for (const sz of [-1, 1]) {
-      const e = new THREE.Group(); e.position.set(0.105, 0.02, sz * 0.055); e.rotation.y = -sz * 0.45; hd.add(e);
-      e.add(M(ball(0.028, 0.45, 1.05, 1, 10), '#e8c04a', 0, 0, 0, false));
-      e.add(M(new THREE.BoxGeometry(0.008, 0.04, 0.009), '#1d1a26', 0.012, 0, 0, false));
-      e.add(M(new THREE.BoxGeometry(0.006, 0.008, 0.008), '#ffffff', 0.014, 0.01, 0.008 * -sz, false));
+      const e = new THREE.Group(); e.position.set(0.11, o.eyes === 'big' ? 0.005 : 0.0, sz * (o.eyes === 'dot' ? 0.05 : 0.058)); e.rotation.y = -sz * 0.5; hd.add(e);
+      if (o.eyes === 'bead') { e.add(M(ball(0.03, 0.55, 1.05, 1, 12), '#1d1a26', 0, 0, 0, false)); e.add(M(ball(0.009, 0.6, 1, 1, 6), '#ffffff', 0.016, 0.011, sz * 0.008, false)); e.add(M(ball(0.004, 0.6, 1, 1, 4), '#ffffff', 0.016, -0.01, -sz * 0.006, false)); }
+      if (o.eyes === 'big') { e.add(M(ball(0.042, 0.5, 1.05, 1, 14), o.eyeColor, 0, 0, 0, false)); e.add(M(ball(0.03, 0.5, 1.05, 1, 12), '#1d1a26', 0.008, -0.004, 0, false)); e.add(M(ball(0.012, 0.6, 1, 1, 6), '#ffffff', 0.024, 0.014, sz * 0.01, false)); e.add(M(ball(0.006, 0.6, 1, 1, 4), '#ffffff', 0.024, -0.016, -sz * 0.008, false)); }
+      if (o.eyes === 'dot') e.add(M(ball(0.017, 0.6, 1.1, 1, 8), '#1d1a26', 0, 0, 0, false));
+      if (o.eyes === 'happy') { const arc = M(new THREE.TorusGeometry(0.022, 0.006, 4, 10, Math.PI), '#3a2a24', 0.005, -0.008, 0, false); arc.rotation.y = Math.PI / 2; e.add(arc); }
       this.eyeOpen.push(e);
-      const sh = M(new THREE.TorusGeometry(0.022, 0.0045, 3, 8, Math.PI), '#4a3328', 0.118, 0.015, sz * 0.055, false); sh.rotation.set(0, Math.PI / 2 - sz * 0.45, Math.PI); hd.add(sh); this.eyeShut.push(sh);
+      const sh = M(new THREE.TorusGeometry(0.022, 0.0045, 3, 8, Math.PI), '#4a3328', 0.123, 0.0, sz * 0.058, false); sh.rotation.set(0, Math.PI / 2 - sz * 0.5, Math.PI); hd.add(sh); this.eyeShut.push(sh);
     }
+    // 平常的小嘴：ω 形（两个小弧）
+    this.smile = new THREE.Group(); this.smile.position.set(0.138, -0.05, 0); this.smile.rotation.y = Math.PI / 2; hd.add(this.smile);
+    for (const sz of [-1, 1]) { const w = M(new THREE.TorusGeometry(0.011, 0.003, 3, 8, Math.PI), '#7a4a40', sz * 0.011, 0, 0, false); w.rotation.z = Math.PI; this.smile.add(w); }
+    for (const [c, x, y, z, r] of (o.headPatches || [])) hd.add(M(ball(r, 1, 0.8, 1, 10), c, x, y, z, false));
     // 嘴：哈欠 / 哈气时张开，里面有两颗小尖牙
     this.mouth = new THREE.Group(); this.mouth.position.set(0.118, -0.062, 0); hd.add(this.mouth);
     this.mouth.add(M(ball(0.032, 0.5, 1, 1, 10), '#8c2f3a', 0, 0, 0, false));
@@ -76,7 +86,7 @@ export class Cat {
     this.ears = [];
     for (const sz of [-1, 1]) {
       const ear = new THREE.Group(); ear.position.set(0.0, 0.085, sz * 0.068); ear.rotation.x = sz * 0.3; hd.add(ear);
-      ear.add(M(new THREE.ConeGeometry(0.048, 0.1, 4).rotateY(Math.PI / 4), O, 0, 0.045, 0));
+      ear.scale.setScalar(o.earS); ear.add(M(new THREE.ConeGeometry(0.048, 0.1, 4).rotateY(Math.PI / 4), (o.earColors && o.earColors[sz < 0 ? 0 : 1]) || O_, 0, 0.045, 0));
       ear.add(M(new THREE.ConeGeometry(0.028, 0.065, 4).rotateY(Math.PI / 4), PINK, 0.014, 0.038, 0, false));
       ear.userData.sz = sz; this.ears.push(ear);
     }
@@ -89,7 +99,7 @@ export class Cat {
     for (let i = 0; i < 7; i++) {
       const s = new THREE.Group(); s.position.set(px, py, 0); parent.add(s); this.tail.push(s);
       const r = 0.042 - i * 0.002, tip = i >= 5;
-      const c1 = M(new THREE.CylinderGeometry(r, r, 0.075, 8).rotateZ(Math.PI / 2), tip ? OD : (i % 2 ? OD : O), -0.035, 0, 0), c2 = M(ball(r, 1, 1, 1, 8), tip ? OD : O, -0.072, 0, 0);
+      const tc = o.tailColors && o.tailColors[i], c1 = M(new THREE.CylinderGeometry(r, r, 0.075, 8).rotateZ(Math.PI / 2), tc || (tip ? OD_ : (i % 2 ? OD_ : O_)), -0.035, 0, 0), c2 = M(ball(r, 1, 1, 1, 8), tc || (tip ? OD_ : O_), -0.072, 0, 0);
       s.add(c1, c2); s.userData.meshes = [c1, c2];
       parent = s; px = -0.072; py = 0;
     }
@@ -133,7 +143,7 @@ export class Cat {
     this.blinkT -= k; let open = P.eye > 0.5;
     if (open) { const slow = this.state === 'sit'; if (this.blinkT < (slow ? 0.6 : 0.12)) open = false; if (this.blinkT < 0) this.blinkT = slow ? 2.6 : 2.5 + Math.random() * 3; }
     this.eyeOpen.forEach(e => e.visible = open); this.eyeShut.forEach(e => e.visible = !open);
-    this.mouth.scale.setScalar(Math.max(0.001, P.mouth)); this.mouth.visible = P.mouth > 0.08;
+    this.mouth.scale.setScalar(Math.max(0.001, P.mouth)); this.mouth.visible = P.mouth > 0.08; this.smile.visible = !this.mouth.visible;
     // 耳朵：压平 / 竖起；睡觉时偶尔抖一下
     this.earT -= k; let twitch = 0; if (this.earT < 0.15) twitch = 0.5; if (this.earT < 0) this.earT = 2.5 + Math.random() * 4;
     this.ears.forEach((e, i) => { e.rotation.z = P.ear * 0.9 + (i === 0 ? twitch : 0) * (this.state === 'sleep' ? 1 : 0.4); e.rotation.x = e.userData.sz * (0.3 - P.ear * 0.35); });
