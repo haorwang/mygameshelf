@@ -6,6 +6,7 @@ import { glows } from './kit.js';
 import { Boy } from './boy.js';
 import { createPlaylist } from './playlist.js';
 import { Sway } from './sway.js';
+import { OBSTACLES } from './toys.js';
 
 const $ = id => document.getElementById(id);
 const cv = $('c');
@@ -21,32 +22,48 @@ const sun = new THREE.DirectionalLight('#fff0d6', 2.2); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 60 }); sun.shadow.bias = -0.0008;
 scene.add(sun, sun.target);
 const fill = new THREE.HemisphereLight('#8f6ff0', '#8a6a9a', 1.4); scene.add(fill);
+let lantMat = null, deskMats = [];   // deskMats：书桌台灯灯罩 / 灯泡，台灯关着时它们也别亮   // 吊灯灯罩的材质：夜里吊灯关着时灯罩别自己发亮
 const ceil = new THREE.PointLight('#ffe2b0', 0, 14, 1.2); ceil.position.set(0.4, ROOM.H - 0.82, -0.4);   // 光源放进吊灯灯罩里（原来在灯罩下面，灯罩把天花板挡出一大块黑影）
 // 吊灯自己（灯罩、圈、吊线、灯座）不挡这盏灯的光
-scene.updateMatrixWorld(true); { const v = new THREE.Vector3(); scene.traverse(o => { if (o.isMesh && o.castShadow) { o.getWorldPosition(v); if (Math.abs(v.x - 0.4) < 0.05 && Math.abs(v.z + 0.4) < 0.05 && v.y > ROOM.H - 1.3) o.castShadow = false; } }); } ceil.castShadow = true; ceil.shadow.mapSize.set(1024, 1024); scene.add(ceil);
+scene.updateMatrixWorld(true); { const v = new THREE.Vector3(); scene.traverse(o => { if (o.isMesh && o.castShadow) { o.getWorldPosition(v); if (Math.abs(v.x - 0.4) < 0.05 && Math.abs(v.z + 0.4) < 0.05 && v.y > ROOM.H - 1.3) { o.castShadow = false; if (o.material.emissive && Math.abs(v.y - (ROOM.H - 0.82)) < 0.05) lantMat = o.material; } }
+  if (o.isMesh && o.material && o.material.emissive && glows.some(g => g.m === o.material)) { o.getWorldPosition(v); if (v.distanceTo(new THREE.Vector3(-3.2, 1.55, -1.35)) < 0.6 && !deskMats.includes(o.material)) deskMats.push(o.material); } }); } ceil.castShadow = true; ceil.shadow.mapSize.set(1024, 1024); scene.add(ceil);
 const desk = new THREE.PointLight('#ffd08a', 0, 5, 1.5); desk.position.set(-3.2, 1.55, -1.35); scene.add(desk);
 const tvL = new THREE.PointLight('#7fd0ff', 0, 6, 1.4); tvL.position.set(1.95, 1.3, -1.3); scene.add(tvL);
 // 夜里的暖光（用户 12-15：夜里男孩被电视的蓝光和月光打得发灰发紫，看着吓人）：从床这边斜着照向懒人沙发的一盏暖色小灯，
 // 像床头小夜灯 / 灯串的光，让他脸上是柔和的暖色；白天不开
 const cozy = new THREE.PointLight('#ffc48a', 0, 4.2, 1.4); cozy.position.set(0.9, 1.75, 1.3); scene.add(cozy);
+// 夜里的几盏小暖灯（都不投影，省性能）：落地灯（新加的，懒人沙发和电视柜之间）、床头柜熔岩灯、灯串洗墙
+const floorL = new THREE.PointLight('#ffb36b', 0, 4.5, 2); floorL.position.set(2.6, 1.42, -1.0); scene.add(floorL);
+const lavaL = new THREE.PointLight('#ff9e86', 0, 3, 2); lavaL.position.set(-1.11, 1.05, 2.42); scene.add(lavaL);
+const strL = new THREE.PointLight('#ffd49a', 0, 4, 2); strL.position.set(0.2, ROOM.H - 0.45, -ROOM.D / 2 + 0.5); scene.add(strL);
+// 落地灯：圆底座 + 细杆 + 暖色布灯罩（灯罩夜里自己发光，不挡光）
+const floorLamp = new THREE.Group(); floorLamp.position.set(2.6, 0, -1.0); scene.add(floorLamp); OBSTACLES.push([2.4, 2.8, -1.2, -0.8]);   // 遥控车撞得到
+const shadeMat = new THREE.MeshToonMaterial({ color: '#f6e2c0', emissive: new THREE.Color('#ffb46a'), emissiveIntensity: 0 });
+{ const tm = (c) => new THREE.MeshToonMaterial({ color: c });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.04, 14), tm('#2f2b38')); base.position.y = 0.02; base.castShadow = true; floorLamp.add(base);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.36, 6), tm('#c9a46a')); pole.position.y = 0.7; pole.castShadow = true; floorLamp.add(pole);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.21, 0.26, 16, 1, true), shadeMat); shade.position.y = 1.44; shadeMat.side = THREE.DoubleSide; floorLamp.add(shade);
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.008, 4, 20), tm('#c9a46a')); trim.rotation.x = Math.PI / 2; trim.position.y = 1.31; floorLamp.add(trim); }
 const PRE = {
   day: { sun: '#fff0d6', si: 2.6, from: [0.25, 0.75, -1], sky: '#b49cff', gnd: '#c8a8c8', fi: 2.1, ceil: 11, desk: 0, glow: 0, grade: [1.04, 1.02, 1], skyTop: '#6cc4e8', skyBot: '#cdeef2', sunC: '#fff3c2', sunY: 12, stars: 0 },
   sunset: { sun: '#ffab6b', si: 3.0, from: [0.6, 0.35, -1], sky: '#c07ab8', gnd: '#7a5a8a', fi: 1.4, ceil: 8, desk: 10, cozy: 1.5, glow: 0.45, grade: [1.08, 0.95, 0.93], skyTop: '#5d6fb8', skyBot: '#ffb36b', sunC: '#ffd27a', sunY: 3, stars: 0 },
   night: null   // 由下面的 NIGHTS 里选中的那一版填进来
 };
-// 夜晚灯光的几个版本（用户 12-15 要多几个 variant 比一比）。右上角「夜晚」下面有一排按钮切换，选择存在 localStorage。
-// cozy = 从床这边照向男孩的暖色小灯，tv = 电视待机时的光有多强，ceil = 吊灯
-const NIGHT_BASE = { from: [-0.3, 0.8, -1], sunC: '#f4f1e0', sunY: 14, stars: 1, glow: 1 };
+// 夜晚灯光（用户 12-15 第二轮：第一轮 6 版都不满意。要「晚上很 calm，一看就是夜里，但房间里有温馨的光源」）。
+// 思路：整屋压暗成安静的蓝灰色，再让几盏「看得见的」暖灯各自照出一小片光：落地灯（懒人沙发旁边）、书桌台灯、
+// 床头柜熔岩灯、灯串洗墙。灯的衰减用 2（真实的平方衰减），光只落在灯附近，远处自然暗下去。
+// 右下角「夜晚灯光」一排按钮切换，选择存 localStorage。各字段：fi/sky/gnd 环境光，si 月光，desk 台灯，floor 落地灯，
+// lava 熔岩灯，str 灯串，cozy 照男孩脸的补光，tv 电视待机光，ceil 吊灯，lamp 吊灯灯罩自己亮不亮
+const NIGHT_BASE = { from: [-0.3, 0.8, -1], sunC: '#f4f1e0', sunY: 14, stars: 1, glow: 0.8, sun: '#a8bcff', skyTop: '#0b1430', skyBot: '#1d3460', ceil: 0, lamp: 0.04, cozyC: '#ffc48a' };
 const NIGHTS = [
-  { name: '暖小夜灯', tip: '现在这版：一盏暖黄小灯照着他，电视光很淡', sun: '#b9c3f0', si: 0.5, sky: '#7a70a8', gnd: '#4a3a4e', fi: 1.0, ceil: 0, desk: 11, cozy: 5, cozyC: '#ffc48a', tv: 4.5, grade: [1.0, 0.96, 1.02], skyTop: '#0e1630', skyBot: '#27406a' },
-  { name: '月光蓝调', tip: '房间是清清的月光蓝，只有他身上有一点暖光', sun: '#9fb8ff', si: 1.4, sky: '#4f5f98', gnd: '#262c48', fi: 0.9, ceil: 0, desk: 4, cozy: 2.4, cozyC: '#ffcf9a', tv: 3, grade: [0.9, 0.97, 1.15], skyTop: '#0a1430', skyBot: '#1f3a6a' },
-  { name: '彩色灯串', tip: '房间暗一点，靠灯串和粉色小灯撑氛围', sun: '#b6a8ff', si: 0.3, sky: '#6a5a96', gnd: '#3a2a46', fi: 0.6, ceil: 0, desk: 3, cozy: 5, cozyC: '#ff9cc0', tv: 3, glow: 2.2, grade: [1.05, 0.93, 1.05], skyTop: '#140f30', skyBot: '#3a2a66' },
-  { name: '只有电视亮', tip: '熬夜打游戏：屋里很暗，电视的光照着他的脸', sun: '#8fa4e0', si: 0.2, sky: '#3e4670', gnd: '#1a1a30', fi: 0.35, ceil: 0, desk: 0, cozy: 0.8, cozyC: '#ffd2a0', tv: 14, tvC: '#a8d8ff', glow: 0.6, grade: [0.95, 1.0, 1.08], skyTop: '#060a1c', skyBot: '#14223f' },
-  { name: '吊灯开着', tip: '晚上开着大灯，暖暖亮亮的，像刚吃完晚饭', sun: '#b9c3f0', si: 0.4, sky: '#9a88a8', gnd: '#5a4a4a', fi: 1.2, ceil: 7, desk: 8, cozy: 2.5, cozyC: '#ffc48a', tv: 3, grade: [1.04, 0.99, 0.96], skyTop: '#0e1630', skyBot: '#27406a' },
-  { name: '蓝紫黄昏后', tip: '天刚黑：窗外还是紫粉色，屋里点着橘色小灯', sun: '#d8a0ff', si: 0.9, sky: '#9a6fb0', gnd: '#553a5a', fi: 1.0, ceil: 0, desk: 9, cozy: 4.5, cozyC: '#ffa860', tv: 3, grade: [1.07, 0.93, 1.0], skyTop: '#2a2560', skyBot: '#c0688e' }
+  { name: '落地灯 + 台灯', tip: '屋里安静的蓝灰色，沙发旁的落地灯和书桌台灯各亮一小片暖光', si: 0.7, sky: '#4a5480', gnd: '#262230', fi: 0.55, desk: 4.5, floor: 5, lava: 0.8, str: 0.8, cozy: 0.8, tv: 1.6, grade: [1.0, 0.98, 1.02] },
+  { name: '只开落地灯', tip: '只留男孩旁边一盏落地灯，其他地方都暗下来，最安静', si: 0.55, sky: '#404a74', gnd: '#201c2a', fi: 0.45, desk: 0, floor: 6, lava: 0.5, str: 0.4, cozy: 0.5, tv: 1.4, grade: [0.99, 0.98, 1.04] },
+  { name: '台灯 + 灯串', tip: '书桌台灯亮着，墙上灯串把后墙洗出一片暖色，落地灯关着', si: 0.7, sky: '#4a5480', gnd: '#262230', fi: 0.5, desk: 5, floor: 0, lava: 0.8, str: 2.6, cozy: 1.4, tv: 1.6, glow: 1.2, grade: [1.01, 0.98, 1.01] },
+  { name: '熔岩灯 + 落地灯', tip: '床头柜的熔岩灯从你这边透出一点粉橘色，加上落地灯', si: 0.6, sky: '#46507a', gnd: '#24202e', fi: 0.5, desk: 0, floor: 4.5, lava: 2.6, str: 0.6, cozy: 0.4, tv: 1.4, grade: [1.01, 0.97, 1.02] },
+  { name: '小灯全开（调暗）', tip: '所有小灯都开着但都调暗，吊灯也开一点点，最温馨', si: 0.5, sky: '#5a5a80', gnd: '#2c2630', fi: 0.6, desk: 3, floor: 3.5, lava: 1.2, str: 1.4, cozy: 0.8, tv: 1.4, ceil: 1.6, lamp: 0.5, grade: [1.02, 0.98, 1.0] }
 ];
-let nightV = 0; try { nightV = Math.min(NIGHTS.length - 1, Math.max(0, +localStorage.getItem('room.night.v1') || 0)); } catch (e) {}
-function useNight(i) { nightV = i; PRE.night = Object.assign({}, NIGHT_BASE, NIGHTS[i]); try { localStorage.setItem('room.night.v1', i); } catch (e) {} }
+let nightV = 0; try { nightV = Math.min(NIGHTS.length - 1, Math.max(0, +localStorage.getItem('room.night.v2') || 0)); } catch (e) {}
+function useNight(i) { nightV = i; PRE.night = Object.assign({}, NIGHT_BASE, NIGHTS[i]); try { localStorage.setItem('room.night.v2', i); } catch (e) {} }
 useNight(nightV);
 let tod = 'day';
 // 夜晚灯光切换条：挂在右上角时间按钮下面，只在夜晚显示
@@ -61,8 +78,12 @@ function setTime(k) {
   const d = new THREE.Vector3(...p.from).normalize(); sun.position.copy(d.multiplyScalar(25)); sun.target.position.set(0, 0, 0);
   fill.color.set(p.sky); fill.groundColor.set(p.gnd); fill.intensity = p.fi;
   desk.intensity = p.desk; ceil.intensity = p.ceil; cozy.intensity = p.cozy || 0; cozy.color.set(p.cozyC || '#ffc48a');
+  desk.decay = k === 'night' ? 2 : 1.5; desk.distance = k === 'night' ? 3.6 : 5;
+  floorL.intensity = p.floor || 0; lavaL.intensity = p.lava || 0; strL.intensity = p.str || 0; shadeMat.emissiveIntensity = (p.floor || 0) > 0 ? 0.9 : 0;
   nightBar.style.display = k === 'night' ? '' : 'none'; nightBar.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === nightV));
   for (const g of glows) g.m.emissiveIntensity = (g.b || 0) + p.glow * g.s;
+  if (lantMat && p.lamp != null) lantMat.emissiveIntensity = p.lamp;
+  if (k === 'night' && !p.desk) for (const m of deskMats) m.emissiveIntensity = 0.03;
   const c = R.sky.userData.canvas, g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, p.skyTop); gr.addColorStop(1, p.skyBot); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); R.sky.needsUpdate = true;
   R.sun.material.color.set(p.sunC); R.sun.position.y = p.sunY; R.stars.visible = !!p.stars;
   grade.set(...p.grade);
