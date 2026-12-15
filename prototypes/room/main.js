@@ -407,7 +407,7 @@ R.floor.onEvent = (k, s) => {
   else if (k === 'thud') { tone(120, n, 0.09, 'triangle', 0.12 * v); noise(n, 0.06, 'lowpass', 500, 0.25 * v); }
   else if (k === 'clack') { tone(900, n, 0.04, 'square', 0.025 * v); tone(500, n + 0.03, 0.05, 'triangle', 0.05 * v); }
   else if (k === 'crinkle') { if (quiet('crinkle', 0.5)) return; noise(n, 0.06, 'bandpass', 1800, 0.05 * v); }   // 薯片袋：轻轻一声，半秒内不重复（用户嫌吵）
-  else if (k === 'paper') noise(n, 0.12, 'bandpass', 2600, 0.12 * v);
+  else if (k === 'paper') { if (quiet('paper', 0.6)) return; noise(n, 0.08, 'lowpass', 1000, 0.05 * v); }   // 作业纸、杂志：很轻的一声「噗」，不再是刺耳的沙沙（用户嫌吵），0.6 秒内不重复
   else if (k === 'soft') noise(n, 0.08, 'lowpass', 700, 0.12 * v);
   else if (k === 'cardboard') { noise(n, 0.1, 'bandpass', 900, 0.3 * v); tone(140, n, 0.08, 'triangle', 0.05 * v); }
   else if (k === 'squash') { noise(n, 0.22, 'lowpass', 700, 0.35 * v); tone(95, n, 0.16, 'sine', 0.08 * v); }
