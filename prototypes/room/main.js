@@ -138,8 +138,9 @@ addEventListener('blur', () => { KEYS.clear(); if (R.toys.car.driving) keyInput(
 function startDrive() {
   if (state !== 'room') back();
   audio(); vroom(); R.toys.car.start(); document.body.classList.add('driving');
-  $('hint').textContent = matchMedia('(pointer:coarse)').matches ? '左下角摇杆开车 · 「车后视角」跟着车跑' : 'WASD / 方向键开车 · 空格漂移 · C 车后视角 · Esc 停车';
+  $('hint').textContent = matchMedia('(pointer:coarse)').matches ? '左下角摇杆开车 · 点「停车」回到房间' : 'WASD / 方向键开车 · 空格漂移 · C 车后视角 · Esc 停车';
   engine(true);
+  if (matchMedia('(pointer:coarse)').matches && !chase) toggleChase();   // 手机屏小，直接跟车
 }
 function stopDrive() {
   R.toys.car.stop(); KEYS.clear(); document.body.classList.remove('driving'); engine(false);
@@ -327,7 +328,8 @@ function frame(now) {
   }
   if (chase && R.toys.car.driving) {   // 车后视角：低机位跟在车屁股后面
     const c = R.toys.car, p = c.pos, fx = Math.sin(c.heading), fz = Math.cos(c.heading);
-    camPos.lerp(new THREE.Vector3(THREE.MathUtils.clamp(p.x - fx * 0.75, -3.45, 3.45), 0.34, THREE.MathUtils.clamp(p.z - fz * 0.75, -2.65, 2.65)), Math.min(1, dt * 5));
+    let d = 0.75; while (d > 0.25 && c.blocked(p.x - fx * d, p.z - fz * d)) d -= 0.1;   // 身后有家具就把镜头往车拉近，别钻进去
+    camPos.lerp(new THREE.Vector3(THREE.MathUtils.clamp(p.x - fx * d, -3.45, 3.45), 0.34, THREE.MathUtils.clamp(p.z - fz * d, -2.65, 2.65)), Math.min(1, dt * 5));
     camLook.lerp(new THREE.Vector3(p.x + fx * 0.6, 0.12, p.z + fz * 0.6), Math.min(1, dt * 7)); camUp.set(0, 1, 0);
     P.setFisheye(P.fo + (THREE.MathUtils.degToRad(68) - P.fo) * Math.min(1, dt * 3));
   }

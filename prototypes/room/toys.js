@@ -55,7 +55,7 @@ export function buildToys(scene, R, click) {
   const IN = { thr: 0, steer: 0, hb: false };
   let auto = 0;
   R.toys.car = {
-    driving: false, input: IN,
+    driving: false, input: IN, blocked,
     get pos() { return new THREE.Vector3(C.x, C.y, C.z); }, get heading() { return C.h; }, get speed() { return C.fwd; },
     start() { this.driving = true; auto = 0; }, stop() { this.driving = false; IN.thr = IN.steer = 0; IN.hb = false; },
     go() { auto = 6; },   // 没人开的时候自己乱开一会儿

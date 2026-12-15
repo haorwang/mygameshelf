@@ -27,6 +27,8 @@ body.driving #views{display:none}
 #joy{display:none;left:22px;bottom:84px;width:132px;height:132px;border-radius:50%;background:rgba(17,14,26,.45);border:3px solid rgba(255,255,255,.5);touch-action:none}
 #joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#ffd23f;box-shadow:0 3px 0 #c99a10}
 @media (pointer:coarse){body.driving #joy{display:block}}
+#drivebar span,#drivebar button{white-space:nowrap}
+@media (max-width:700px){#drivebar{top:auto;bottom:56px;left:auto;right:12px;transform:none}#drivebar span{display:none}body.driving #times{display:none}#joy{bottom:56px}}
 #tag{position:fixed;z-index:6;pointer-events:none;transform:translate(14px,14px);padding:5px 10px;border-radius:8px;background:#ffd23f;color:#1d1a2f;font:700 13px "Noto Sans SC";box-shadow:3px 3px 0 #1d1a2f;opacity:0;transition:opacity .12s;white-space:nowrap}
 #back{all:unset;display:none;position:fixed;z-index:5;cursor:pointer;left:18px;bottom:20px;padding:8px 14px;border-radius:10px;background:rgba(17,14,26,.85);font-weight:700}
 #card{right:24px;bottom:24px;width:min(300px,80vw);padding:16px;border-radius:14px;background:#fff;color:#1d1a2f;box-shadow:5px 5px 0 #1d1a2f;border:3px solid #1d1a2f;transform:translateY(20px);opacity:0;pointer-events:none;transition:.3s}
