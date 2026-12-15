@@ -397,6 +397,14 @@ export function buildRoom(scene, camHint) {
   const amp = new FB().at(X1 - 0.3, 0, -1.25, -Math.PI / 2);
   amp.rb(0.8, 0.65, 0.45, 0.04, PAL.black, 0, 0, 0); amp.b(0.66, 0.45, 0.02, '#4a4855', 0, 0.06, 0.23, false); amp.b(0.66, 0.06, 0.02, PAL.chrome, 0, 0.55, 0.23, false);
   for (let i = 0; i < 4; i++) amp.cyl(0.025, 0.02, PAL.chrome, -0.24 + i * 0.1, 0.58, 0.24, 8).rotation.x = Math.PI / 2;
+  // 喇叭：放歌的时候跟着底鼓一鼓一鼓；右上角一颗小灯
+  const cone = new THREE.Group(); cone.position.set(0, 0.28, 0.24); amp.g.add(cone);
+  const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.02, 20), toon('#34323d')); c1.rotation.x = Math.PI / 2; cone.add(c1);
+  const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.03, 14), toon('#55525f')); c2.rotation.x = Math.PI / 2; c2.position.z = 0.01; cone.add(c2);
+  const ledM = toon('#3a5a40', { unique: true }); ledM.emissive = new THREE.Color('#7dff8a'); ledM.emissiveIntensity = 0;
+  const led = new THREE.Mesh(box(0.035, 0.035, 0.02), ledM); led.position.set(0.3, 0.58, 0.235); amp.g.add(led);
+  R.amp = { g: amp.g, cone, led: ledM };
+  click(amp, 'amp', '音箱 · 点一下放首歌');
   add(amp);
   const gt = new FB().at(X1 - 0.25, 0, -0.45, -Math.PI / 2);
   const gbody = gt.rb(0.6, 0.72, 0.1, 0.05, '#e04e5b', 0, 0.05, 0); gbody.rotation.z = 0.18;

@@ -4,6 +4,7 @@ import { FisheyePixel } from './pipeline.js';
 import { buildRoom, makeCart, ROOM, LAYOUT } from './room.js';
 import { glows } from './kit.js';
 import { Boy } from './boy.js';
+import { createMusic } from './music.js';
 
 const $ = id => document.getElementById(id);
 const cv = $('c');
@@ -106,17 +107,21 @@ cv.addEventListener('click', e => {
   const o = pick(e.clientX, e.clientY); audio();
   if (state === 'shelf') { if (o) chooseCart(o.userData.i); else closeShelf(); return; }
   if (!o) return;
-  const id = o.userData.hit.id;
+  clickId(o.userData.hit.id);
+});
+function clickId(id) {
   if (id === 'shelf' || id === 'console' || id === 'tv') { if (inserted >= 0 && id !== 'shelf') goTv(); else openShelf(); }
   else if (id.startsWith('poster:')) { const i = GAMES.findIndex(g => g.id === id.slice(7)); openShelf(); setTimeout(() => chooseCart(i), 900); }
   else if (id === 'cat') { const snd = R.catObj.poke(); catSound(snd); }
-  else if (id === 'car') { if (!R.toys.car.driving) startDrive(); }
+  else if (id === 'car') { if (!R.toys.car.driving) startDrive(); else stopDrive(); }
+  else if (id === 'amp') { audio(); if (!AC) return; MUSIC = MUSIC || createMusic(AC); const on = MUSIC.toggle(); setAmpLabel(on); toast(on ? '放歌啦 · 再点一下音箱关掉' : '音乐关了'); }
   else if (id.startsWith('prop:')) { audio(); R.floor.poke(+id.slice(5)); }
   else if (id === 'pizza') { audio(); const m = R.floor.clickPizza(); if (m) toast(m); }
   else if (id && id.startsWith('inst:')) { const k = id.slice(5); R.toys.hit(k); playInst(k); }
   else if (id === 'easel') toast('画架上夹着的那张纸就是广告位');
   else if (id === 'boy') boy.wave = 2;
-});
+}
+window.__clickId = clickId;
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (R.toys.car.driving) stopDrive(); else back(); } });
 
 // ---------------- 开遥控车：键盘 WASD / 方向键，空格手刹漂移，C 切车后视角；手机用左下角摇杆
@@ -137,7 +142,11 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { KEYS.delete(e.key.toLowerCase()); if (R.toys.car.driving) keyInput(); });
 addEventListener('blur', () => { KEYS.clear(); if (R.toys.car.driving) keyInput(); });
+const setLabel = (id, label) => R.clickables.forEach(o => { if (o.userData.hit && o.userData.hit.id === id) o.userData.hit.label = label; });
+const setAmpLabel = (on) => setLabel('amp', on ? '音箱 · 再点一下关掉' : '音箱 · 点一下放首歌');
+let MUSIC = null;
 function startDrive() {
+  setLabel('car', '遥控车 · 再点一下停车');
   if (state !== 'room') back();
   audio(); vroom(); R.toys.car.start(); document.body.classList.add('driving');
   $('hint').textContent = matchMedia('(pointer:coarse)').matches ? '左下角摇杆开车 · 点「停车」回到房间' : 'WASD / 方向键开车 · 空格漂移 · C 车后视角 · Esc 停车';
@@ -145,6 +154,7 @@ function startDrive() {
   if (matchMedia('(pointer:coarse)').matches && !chase) toggleChase();   // 手机屏小，直接跟车
 }
 function stopDrive() {
+  setLabel('car', '遥控车 · 点一下自己开');
   R.toys.car.stop(); KEYS.clear(); document.body.classList.remove('driving'); engine(false);
   if (chase) { chase = false; goView(view, 0.9); }
   $('hint').textContent = hintText();
@@ -297,9 +307,9 @@ function noise(at, d, ftype, freq, v) { const n = AC.createBuffer(1, Math.ceil(A
 function playInst(k) {
   if (!AC) return; const n = AC.currentTime;
   if (k === 'keys') [523, 659, 784, 1047, 1319, 1047, 784].forEach((f, i) => tone(f, n + i * 0.11, 0.16, 'square', 0.035));
-  if (k === 'drum') { for (let i = 0; i < 7; i++) noise(n + i * 0.07, 0.12, 'bandpass', 1800, 0.5); tone(90, n + 0.52, 0.3, 'sine', 0.25); noise(n + 0.52, 0.25, 'bandpass', 1500, 0.7); }
+  if (k === 'drum') { [0, 0.16, 0.24, 0.4].forEach((d, i) => { noise(n + d, 0.09, 'lowpass', 1100, 0.1); tone(i === 3 ? 120 : 170, n + d, 0.14, 'sine', i === 3 ? 0.07 : 0.035); }); }   // 轻轻的刷鼓，不再噼里啪啦
   if (k === 'uke') [392, 262, 330, 440].forEach((f, i) => { tone(f, n + i * 0.035, 0.9, 'triangle', 0.06); tone(f * 2, n + i * 0.035, 0.4, 'sine', 0.015); });
-  if (k === 'tamb') for (let i = 0; i < 4; i++) noise(n + i * 0.12, 0.18, 'highpass', 6000, 0.35);
+  if (k === 'tamb') for (let i = 0; i < 4; i++) { tone(2350 + (i % 2) * 330, n + i * 0.13, 0.22, 'sine', 0.018); tone(3500 + i * 60, n + i * 0.13 + 0.01, 0.12, 'sine', 0.008); noise(n + i * 0.13, 0.04, 'bandpass', 5000, 0.035); }   // 小铃铛叮叮的，不再沙沙炸耳
   if (k === 'guitar') { const ws = AC.createWaveShaper(), c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 6); } ws.curve = c; const g = AC.createGain(); g.gain.setValueAtTime(0.06, n); g.gain.exponentialRampToValueAtTime(0.0001, n + 1.3); ws.connect(g).connect(AC.destination); for (const f of [82.4, 123.5, 164.8]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(ws); o.start(n); o.stop(n + 1.35); } }
 }
 function vroom() { if (!AC) return; const n = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.setValueAtTime(110, n); o.frequency.exponentialRampToValueAtTime(420, n + 0.5); g.gain.setValueAtTime(0.03, n); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.6); o.connect(g).connect(AC.destination); o.start(); o.stop(n + 0.62); }
@@ -367,7 +377,7 @@ function frame(now) {
   }
   if (state === 'shelf') carts.forEach((c, i) => { if (!c.userData.anim) { const lift = hover === c ? 0.12 : 0; c.position.y += ((shelfFan(i).y + lift + Math.sin(t * 2 + i) * 0.02) - c.position.y) * 0.2; } });
   for (const f of R.anim) f(t, dt);
-  boy.update(t, dt, cam); R.catObj.update(t, dt, cam); R.toys.car.update(t, dt, bonk); R.floor.update(t, dt, R.toys.car._C); R.toys.update(t, dt);
+  boy.update(t, dt, cam); musicFx(t, dt); R.catObj.update(t, dt, cam); R.toys.car.update(t, dt, bonk); R.floor.update(t, dt, R.toys.car._C); R.toys.update(t, dt);
   drawTv(t, dt);
   R.bulbs.forEach((b, i) => b.material.emissiveIntensity = PRE[tod].glow * (1.6 + Math.sin(t * 3 + i) * 0.6));
   if (mouse && !tw && state !== 'insert') setHover(pick(mouse[0], mouse[1])); else if (tw) setHover(null);
@@ -376,5 +386,23 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+// 放歌时：喇叭跟着底鼓鼓起来、小灯闪、男孩跟着点头、音箱上飘出小音符
+const notes = [];
+{
+  const nt = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); g.fillStyle = '#ffd23f'; g.fillRect(6, 1, 7, 2); g.fillRect(11, 1, 2, 9); g.fillRect(6, 1, 2, 11); g.fillRect(2, 10, 6, 4); g.fillRect(9, 8, 4, 4); return c; })());
+  nt.magFilter = nt.minFilter = THREE.NearestFilter; nt.colorSpace = THREE.SRGBColorSpace;
+  for (let i = 0; i < 6; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: nt, transparent: true, depthWrite: false, color: ['#ffd23f', '#9fd3c7', '#ff8fa3'][i % 3] })); s.scale.setScalar(0.16); s.visible = false; scene.add(s); notes.push({ s, t: 9 }); }
+}
+let noteT = 0, nodK = 0;
+function musicFx(t, dt) {
+  const on = MUSIC && MUSIC.playing, b = on ? MUSIC.beat() : 0;
+  R.amp.cone.scale.set(1 + b * 0.08, 1 + b * 0.08, 1 + b * 1.5); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
+  nodK += ((on ? 1 : 0) - nodK) * Math.min(1, dt * 3);
+  if (nodK > 0.01) { const ph = MUSIC.phase(); boy.head.rotation.x += Math.abs(Math.sin(ph * Math.PI)) * 0.14 * nodK; boy.headTilt.rotation.z += Math.sin(ph * Math.PI * 2 / 2) * 0.06 * nodK; }
+  const base = new THREE.Vector3(); R.amp.g.getWorldPosition(base);
+  noteT -= dt; if (on && noteT <= 0) { noteT = 0.55; const n = notes.find(n => n.t > 2.2); if (n) { n.t = 0; n.x = (Math.random() - 0.5) * 0.4; n.z = (Math.random() - 0.5) * 0.3; } }
+  for (const n of notes) { n.t += dt; n.s.visible = n.t < 2.2; if (!n.s.visible) continue; n.s.position.set(base.x - 0.25 + n.z, 0.75 + n.t * 0.45, base.z + n.x + Math.sin(n.t * 3 + n.x * 10) * 0.08); n.s.material.opacity = Math.min(1, n.t * 4) * Math.min(1, (2.2 - n.t) * 1.5); }
+}
+window.__music = () => MUSIC;
 window.__setCam = (p, l, fo) => { tw = null; camPos.set(...p); camLook.set(...l); camUp.set(0, 1, 0); P.setFisheye(THREE.MathUtils.degToRad(fo)); };
 window.__room = { goView, setTime, openShelf, chooseCart, P, R, startDrive, stopDrive, toggleChase, state: () => state };
