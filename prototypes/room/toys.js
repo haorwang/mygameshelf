@@ -24,8 +24,32 @@ export const OBSTACLES = [
   [-0.15, 0.75, 1.5, 2.0],    // 电子琴
   [2.1, 2.66, 1.34, 1.9],     // 小军鼓
   [-1.78, -1.0, -0.05, 0.72], // 尤克里里
-  [1.7, 2.1, 1.55, 1.95]      // 铃鼓
+  [1.7, 2.1, 1.55, 1.95],     // 铃鼓
+  // 地上的乱七八糟（room.js「地上的乱七八糟」那段）
+  [-1.02, -0.08, -1.38, 0.42],// 披萨盒（底 + 立起来的盖子）
+  [-0.17, 0.17, -0.47, -0.23],// 地上的第二个手柄
+  [-0.06, 0.26, 0.86, 1.14],  // 倒着的汽水罐
+  [-1.47, -1.23, -0.47, -0.23],// 汽水罐
+  [2.46, 2.74, 0.86, 1.14],   // 汽水罐
+  [-0.57, -0.33, -1.57, -1.33],// 汽水罐
+  [0.8, 1.2, -1.45, -1.05],   // 薯片袋
+  [-1.85, -1.25, 1.35, 1.95], // 球鞋
+  [-1.5, -0.9, 1.65, 2.25],   // 球鞋
+  [1.4, 1.85, 0.75, 1.25],    // 一摞书
+  [-0.48, 0.1, 1.78, 2.22],   // 袜子
+  [0.72, 1.08, 1.52, 1.88],   // 纸飞机
+  [0.53, 0.97, -1.37, -0.93], // 散落的纸
+  [1.08, 1.52, -0.97, -0.53], // 散落的纸
+  [2.15, 2.78, -0.82, -0.18], // 杂志
+  [0.1, 0.42, 0.85, 1.15],    // 骰子
+  [-1.6, -1.2, 1.3, 1.6]      // 遥控器
 ];
+// 车能直接开上去的薄东西：地毯（车压在上面，不会陷进去）
+export function groundAt(x, z) {
+  if ((x + 1.3) ** 2 + (z - 1.5) ** 2 < 0.7 * 0.7) return 0.04;        // 床边的红色圆地毯
+  if (x > -1.4 && x < 2.6 && z > -2.05 && z < 0.95) return 0.035;      // 中间的大地毯
+  return 0;
+}
 
 export function buildToys(scene, R, click) {
   const add = (f) => { scene.add(f.g); return f; };
@@ -86,7 +110,8 @@ export function buildToys(scene, R, click) {
       } else { C.x = nx; C.z = nz; }
       C.vy -= 9 * dt; C.y = Math.max(0, C.y + C.vy * dt); if (C.y === 0) C.vy = Math.max(0, C.vy);
       C.fwd = C.vx * nfx + C.vz * nfz;
-      car.g.position.set(C.x, C.y + WR, C.z); car.g.rotation.y = C.h;
+      const gy = groundAt(C.x, C.z); C.gy = (C.gy ?? gy) + (gy - (C.gy ?? gy)) * Math.min(1, dt * 18);   // 上下地毯时平滑一点
+      car.g.position.set(C.x, C.y + WR + C.gy, C.z); car.g.rotation.y = C.h;
       bug.body.rotation.z = Math.max(-0.12, Math.min(0.12, -C.yawR * C.fwd * 0.03)) + (air ? 0.15 : 0);
       bug.body.rotation.x = Math.max(-0.08, Math.min(0.08, -C.acc * 0.012));
       for (const w of bug.wheels) { w.spin.rotation.x += C.fwd * dt / WR; if (w.front) w.g.rotation.y = C.steer; }
