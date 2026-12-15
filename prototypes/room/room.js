@@ -4,7 +4,8 @@
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
 import { PAL, FB, toon, glow, box, rbox, canvasTex, spherify, taper } from './kit.js';
 import { Cat } from './cat.js';
-import { buildToys } from './toys.js';
+import { buildToys, OBSTACLES } from './toys.js';
+import { buildFloor } from './floor.js';
 
 export const ROOM = { W: 7.2, D: 5.6, H: 4.0 };
 const X0 = -ROOM.W / 2, X1 = ROOM.W / 2, Z0 = -ROOM.D / 2, Z1 = ROOM.D / 2, H = ROOM.H, T = 0.3;
@@ -231,9 +232,7 @@ export function buildRoom(scene, camHint) {
   const lab = canvasTex(32, 8, (g) => { g.fillStyle = '#ddd6c8'; g.fillRect(0, 0, 32, 8); g.fillStyle = '#e04e5b'; g.fillRect(1, 2, 3, 4); g.fillStyle = '#3b3a45'; g.font = 'bold 7px monospace'; g.fillText('HW-8', 6, 7); });
   const labM = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.08), toon('#ffffff', { map: lab, unique: true })); labM.position.set(0.15, 0.14, 0.355); con.g.add(labM);
   R.slot = new THREE.Vector3(CX - Math.sin(CR) * 0.1, 0.3, CZ - Math.cos(CR) * 0.1);
-  // 地上的第二个手柄 + 线
-  const pad2 = gamepad('#ddd6c8'); pad2.position.set(CX - 0.75, 0.06, CZ + 0.35); pad2.rotation.y = 0.5; scene.add(pad2);
-  cord(scene, new THREE.Vector3(CX - 0.4, 0.08, CZ + 0.2), new THREE.Vector3(CX - 0.62, 0.06, CZ + 0.32));
+  // 地上的第二个手柄在 floor.js（能被车撞走）
   cord(scene, new THREE.Vector3(CX + 0.2, 0.08, CZ - 0.35), new THREE.Vector3(TVX - 0.5, 0.05, TVZ + 0.43));
   click(con, 'console', '游戏机 · 卡带在后面的游戏架上');
   add(con); R.console = con;
@@ -335,6 +334,7 @@ export function buildRoom(scene, camHint) {
   const cm = bed.rb(0.45, 0.03, 0.32, 0.01, '#ffd23f', -0.2, 0.78, 0.65); cm.rotation.y = 0.5;
   add(bed);
   // 猫：橘猫，蜷成一团睡在被子上，尾巴绕到前面，肚子一起一伏
+  buildFloor(scene, R, click, OBSTACLES);
   buildToys(scene, R, click);
   const catObj = new Cat({   // 用户 12-15 选的：3 号小黑点大头幼猫的身形 + 2 号三花的毛色
     eyes: 'dot', head: 1.3, body: 0.85, leg: 0.8, earS: 1.15, base: '#fbf3e6', stripe: null, belly: '#ffffff',
@@ -474,32 +474,8 @@ export function buildRoom(scene, camHint) {
   for (const dx of [-0.15, 0.15]) crate.cyl(0.07, 0.05, '#e04e5b', 0.15 + dx, 0.54, -0.14, 12);
   add(crate);
 
-  // ---------------- 地上的乱七八糟
-  const mess = new FB();
-  const pzOut = canvasTex(32, 32, g => { g.fillStyle = '#e7dcc2'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#d23a32'; g.beginPath(); g.arc(16, 14, 9, 0, 7); g.fill(); g.fillStyle = '#f4efe4'; g.beginPath(); g.arc(16, 14, 6, 0, 7); g.fill(); g.fillStyle = '#d23a32'; g.fillRect(13, 11, 6, 2); g.fillRect(15, 11, 2, 7); g.fillStyle = '#3f8a4a'; g.fillRect(6, 26, 20, 2); g.fillStyle = '#d23a32'; g.fillRect(6, 28, 20, 1); });
-  const pzIn = canvasTex(32, 32, g => { g.fillStyle = '#d9c9a6'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#c4ad7f'; for (const [x, y, r] of [[10, 12, 4], [22, 20, 3], [18, 8, 2]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } });
-  const cardb = toon('#e7dcc2');
-  const PZ = [-0.55, -0.05];
-  mess.rb(0.9, 0.06, 0.9, 0.01, cardb, PZ[0], 0, PZ[1]); mess.b(0.84, 0.005, 0.84, toon('#ffffff', { map: pzIn, unique: true }), PZ[0], 0.06, PZ[1], false);
-  const lidG = new THREE.BoxGeometry(0.9, 0.04, 0.9); lidG.translate(0, 0, -0.45);
-  const lid = new THREE.Mesh(lidG, [cardb, cardb, toon('#ffffff', { map: pzIn, unique: true }), toon('#ffffff', { map: pzOut, unique: true }), cardb, cardb]); lid.castShadow = true; lid.position.set(PZ[0], 0.06, PZ[1] - 0.45); lid.rotation.x = 0.35; mess.g.add(lid);
-  for (const [x, z, r] of [[PZ[0] - 0.1, PZ[1] + 0.1, 0.5], [PZ[0] + 0.15, PZ[1] - 0.15, 2.4]]) {
-    const sl = new THREE.Group(); sl.position.set(x, 0.065, z); sl.rotation.y = r; mess.g.add(sl);
-    const tri = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.025, 3, 1, false, 0, Math.PI / 3 * 0.999), toon('#f6c35a')); tri.rotation.y = -Math.PI / 6; tri.castShadow = true; sl.add(tri);
-    const crust = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.03, 4, 6, Math.PI / 3), toon('#d9913f')); crust.rotation.set(Math.PI / 2, 0, Math.PI / 3); sl.add(crust);
-    for (const [dx, dz] of [[0.06, 0.12], [-0.05, 0.18], [0.02, 0.24]]) { const pp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8), toon('#d23a32')); pp.position.set(dx, 0.016, dz); sl.add(pp); }
-  }
-  for (const [x, z, c, tip] of [[0.1, 1.0, '#e04e5b', 1], [-1.35, -0.35, '#3fa39b', 0], [2.6, 1.0, '#ffd23f', 1], [-0.45, -1.45, '#e04e5b', 0]]) { const k = mess.cyl(0.07, 0.24, c, x, tip ? 0.07 : 0, z, 12); if (tip) { k.rotation.z = Math.PI / 2; k.position.y = 0.07; } }
-  const chips = mess.rb(0.32, 0.4, 0.12, 0.05, '#ffd23f', 1.0, 0, -1.25); chips.rotation.set(-1.2, 0.4, 0);
-  for (const [x, z, r] of [[-1.55, 1.65, 0.3], [-1.2, 1.95, -0.8]]) { const s = new FB().at(x, 0, z, r); s.rb(0.26, 0.08, 0.5, 0.03, PAL.white, 0, 0, 0); s.rb(0.24, 0.16, 0.4, 0.06, '#e04e5b', 0, 0.06, -0.04); s.b(0.04, 0.08, 0.2, PAL.white, 0.12, 0.1, 0, false); add(s); }
-  mess.ball(0.26, '#ee7a2c', 2.9, 0.26, 1.15, 2);
+  // ---------------- 地上的乱七八糟：能被车撞动的都在 floor.js；哑铃太沉，留在这里不动
   const db = new FB().at(2.2, 0, 2.2, 0.3); db.cyl(0.03, 0.5, PAL.steel, 0, 0.1, 0, 6).rotation.z = Math.PI / 2; for (const dx of [-0.22, 0.22]) { const p = db.cyl(0.1, 0.1, PAL.black, 0, 0, 0, 10); p.rotation.z = Math.PI / 2; p.position.set(dx, 0.1, 0); } add(db);
-  for (const [x, z, c] of [[1.55, 1.0, '#ffd23f'], [1.7, 1.08, '#5d7fb8'], [1.65, 0.9, PAL.red], [1.63, 1.0, '#6f9a64']]) mess.rb(0.16, 0.1, 0.24, 0.02, c, x, c === PAL.red ? 0.1 : 0, z).rotation.y = x * 3;
-  mess.rb(0.3, 0.05, 0.12, 0.02, PAL.white, -0.3, 0, 1.9).rotation.y = 0.8; mess.rb(0.12, 0.05, 0.3, 0.02, '#e09aa4', -0.05, 0, 2.05).rotation.y = 0.2;
-  const plane = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 3), toon('#f4efe4')); plane.rotation.set(Math.PI / 2, 0, 0.4); plane.scale.y = 0.4; plane.position.set(0.9, 0.06, 1.7); plane.castShadow = true; scene.add(plane);
-  for (const [x, z, r] of [[0.75, -1.15, 0.5], [-0.65, -0.9, -0.3], [1.3, -0.75, 1.1]]) mess.rb(0.28, 0.06, 0.34, 0.02, '#cfc8bd', x, 0, z).rotation.y = r;
-  const mag = mess.rb(0.42, 0.02, 0.56, 0.005, '#3d4f7a', 2.45, 0, -0.5); mag.rotation.y = -0.4; const mag2 = mess.rb(0.4, 0.025, 0.54, 0.005, '#ffd23f', 2.5, 0.02, -0.45); mag2.rotation.y = -0.1;
-  add(mess);
 
   // ---------------- 天花板：吊扇（小一号）、模型飞机、夜光星星、串灯
   // 吊灯：纸灯笼，比吊扇安静，不抢画面
@@ -528,8 +504,6 @@ export function buildRoom(scene, camHint) {
   det.b(0.04, 0.03, 0.03, glow('#e04e5b', '#ff3b3b', 2), TVX - 0.83, 0.04, Z0 + 0.95, false);
   for (const sx of [-1, 1]) det.cyl(0.06, 0.8, PAL.woodDark, BEDX + sx * 0.92, 0, BEDZ - 1.37, 10);
   for (const sx of [-1, 1]) det.ball(0.08, PAL.woodDark, BEDX + sx * 0.92, 0.84, BEDZ - 1.37, 1);
-  det.rb(0.07, 0.07, 0.07, 0.015, PAL.white, 0.2, 0, 0.95).rotation.y = 0.5; det.rb(0.07, 0.07, 0.07, 0.015, PAL.red, 0.32, 0, 1.05).rotation.y = 1.2;
-  for (const [x, z, r, c] of [[-0.6, 1.3, 0.3, '#ffd23f'], [-0.5, 1.38, 1.4, '#3fa39b']]) { const pc = det.b(0.3, 0.025, 0.025, c, x, 0.0, z, false); pc.rotation.y = r; }
   add(det);
 
   return R;

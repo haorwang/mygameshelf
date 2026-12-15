@@ -1,4 +1,5 @@
-// 这是从 cartoongta 打包过来的沙滩车车身和越野轮（src/vehicles/OffroadModels.ts），给卧室首页的遥控车用；改车样子回 cartoongta 改，再用 esbuild 重新打包。
+// 这是从 cartoongta 打包过来的沙滩车车身（src/vehicles/OffroadModels.ts），给卧室首页的遥控车用。
+// 打包后本地改了两处（标着「卧室首页改动」）：去掉备胎、轮子换成玩具软胶胎。重新打包的话记得把这两处补回来。
 // entry.ts
 import * as THREE5 from "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js";
 
@@ -394,6 +395,7 @@ function buggyBody(color, s) {
   spare.rotation.x = Math.PI / 2;
   spare.position.set(0, cy - 0.15, cz1 - 0.3);
   spare.rotation.set(0.5, 0, Math.PI / 2);
+  spare.visible = false; // 卧室首页改动：缩成玩具大小后备胎看起来像一块黑板子，去掉
   for (const sx of [-1, 1]) {
     add(bx(0.14, 0.12, 0.05, tail, sx * (hw - 0.02), fy + 0.42, -L / 2 + 0.22, false));
     add(bx(0.08, 0.08, 0.05, reverse, sx * (hw - 0.18), fy + 0.42, -L / 2 + 0.22, false));
@@ -553,13 +555,24 @@ function knobbyWheel(radius, wide) {
 
 // entry.ts
 var BUGGY = { halfW: 0.95, halfH: 0.35, halfL: 1.55, wheelX: 0.92, wheelFrontZ: 1.15, wheelRearZ: -1, wheelY: 0.05, wheelRadius: 0.5, suspensionRest: 0.5, maxSteer: 0.68 };
+// 卧室首页改动：越野胎的胎纹块缩小后是一团锯齿黑影，换成玩具遥控车那种圆滚滚的软胶胎 + 黄色轮毂
+function toyWheel(radius) {
+  const g = new THREE5.Group(), spin = new THREE5.Group(), w = 0.46;
+  spin.add(cylX(radius, w, toon("#3a3640"), 16));
+  for (const s of [-1, 1]) { const sw = cylX(radius * 0.93, 0.05, toon("#2a2730"), 16); sw.position.x = s * (w / 2 + 0.005); spin.add(sw); }
+  spin.add(cylX(radius * 0.56, w + 0.04, toon("#ffd23f"), 12));
+  spin.add(cylX(radius * 0.22, w + 0.08, toon("#e04e5b"), 8));
+  for (let i = 0; i < 3; i++) { const sp = bx(w + 0.06, radius * 0.95, 0.09, toon("#e8a92c"), 0, 0, 0, false); sp.rotation.x = i / 3 * Math.PI; spin.add(sp); }
+  g.add(spin);
+  return g;
+}
 function buildBuggy(color) {
   const parts = OFFROAD_BODIES.buggy(color, BUGGY);
   const root = new THREE5.Group();
   root.add(parts.group);
   const wheels = [];
   for (const [x, z, front] of [[BUGGY.wheelX, BUGGY.wheelFrontZ, true], [-BUGGY.wheelX, BUGGY.wheelFrontZ, true], [BUGGY.wheelX, BUGGY.wheelRearZ, false], [-BUGGY.wheelX, BUGGY.wheelRearZ, false]]) {
-    const w = knobbyWheel(BUGGY.wheelRadius, true);
+    const w = toyWheel(BUGGY.wheelRadius);
     w.position.set(x, 0, z);
     root.add(w);
     wheels.push({ g: w, spin: w.children[0], front });

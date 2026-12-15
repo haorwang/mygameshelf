@@ -111,6 +111,8 @@ cv.addEventListener('click', e => {
   else if (id.startsWith('poster:')) { const i = GAMES.findIndex(g => g.id === id.slice(7)); openShelf(); setTimeout(() => chooseCart(i), 900); }
   else if (id === 'cat') { const snd = R.catObj.poke(); catSound(snd); }
   else if (id === 'car') { if (!R.toys.car.driving) startDrive(); }
+  else if (id.startsWith('prop:')) { audio(); R.floor.poke(+id.slice(5)); }
+  else if (id === 'pizza') { audio(); const m = R.floor.clickPizza(); if (m) toast(m); }
   else if (id && id.startsWith('inst:')) { const k = id.slice(5); R.toys.hit(k); playInst(k); }
   else if (id === 'easel') toast('画架上夹着的那张纸就是广告位');
   else if (id === 'boy') boy.wave = 2;
@@ -302,6 +304,24 @@ function playInst(k) {
 }
 function vroom() { if (!AC) return; const n = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.setValueAtTime(110, n); o.frequency.exponentialRampToValueAtTime(420, n + 0.5); g.gain.setValueAtTime(0.03, n); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.6); o.connect(g).connect(AC.destination); o.start(); o.stop(n + 0.62); }
 function bonk() { if (!AC) return; const n = AC.currentTime; tone(220, n, 0.12, 'triangle', 0.08); tone(150, n + 0.05, 0.15, 'triangle', 0.06); }
+// 地上的东西被撞到时的声音
+R.floor.onEvent = (k, s) => {
+  if (k.startsWith('inst:')) { const i = k.slice(5); R.toys.hit(i); playInst(i); return; }
+  if (k === 'boy') { boy.wave = 1.6; return; }
+  if (!AC) return; const n = AC.currentTime, v = 0.4 + 0.6 * s;
+  if (k === 'clink') { tone(1760, n, 0.08, 'triangle', 0.05 * v); tone(2637, n + 0.02, 0.12, 'sine', 0.03 * v); }
+  else if (k === 'tick') tone(2400, n, 0.03, 'square', 0.015 * v);
+  else if (k === 'boing') { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(190, n); o.frequency.exponentialRampToValueAtTime(95, n + 0.18); g.gain.setValueAtTime(0.18 * v, n); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.22); o.connect(g).connect(AC.destination); o.start(n); o.stop(n + 0.24); }
+  else if (k === 'rattle') for (let i = 0; i < 3; i++) tone(1900 + i * 300, n + i * 0.045, 0.03, 'square', 0.012 * v);
+  else if (k === 'thud') { tone(120, n, 0.09, 'triangle', 0.12 * v); noise(n, 0.06, 'lowpass', 500, 0.25 * v); }
+  else if (k === 'clack') { tone(900, n, 0.04, 'square', 0.025 * v); tone(500, n + 0.03, 0.05, 'triangle', 0.05 * v); }
+  else if (k === 'crinkle') for (let i = 0; i < 3; i++) noise(n + i * 0.04, 0.05, 'highpass', 3500, 0.12 * v);
+  else if (k === 'paper') noise(n, 0.12, 'bandpass', 2600, 0.12 * v);
+  else if (k === 'soft') noise(n, 0.08, 'lowpass', 700, 0.12 * v);
+  else if (k === 'cardboard') { noise(n, 0.1, 'bandpass', 900, 0.3 * v); tone(140, n, 0.08, 'triangle', 0.05 * v); }
+  else if (k === 'crunch') { noise(n, 0.07, 'bandpass', 1400, 0.4 * v); noise(n + 0.05, 0.06, 'bandpass', 2200, 0.3 * v); }
+  else if (k === 'slap') { noise(n, 0.14, 'lowpass', 600, 0.7 * v); tone(85, n, 0.18, 'sine', 0.2 * v); }
+};
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), 1600); }
 
 // ---------------- UI
@@ -347,7 +367,7 @@ function frame(now) {
   }
   if (state === 'shelf') carts.forEach((c, i) => { if (!c.userData.anim) { const lift = hover === c ? 0.12 : 0; c.position.y += ((shelfFan(i).y + lift + Math.sin(t * 2 + i) * 0.02) - c.position.y) * 0.2; } });
   for (const f of R.anim) f(t, dt);
-  boy.update(t, dt, cam); R.catObj.update(t, dt, cam); R.toys.car.update(t, dt, bonk); R.toys.update(t, dt);
+  boy.update(t, dt, cam); R.catObj.update(t, dt, cam); R.toys.car.update(t, dt, bonk); R.floor.update(t, dt, R.toys.car._C); R.toys.update(t, dt);
   drawTv(t, dt);
   R.bulbs.forEach((b, i) => b.material.emissiveIntensity = PRE[tod].glow * (1.6 + Math.sin(t * 3 + i) * 0.6));
   if (mouse && !tw && state !== 'insert') setHover(pick(mouse[0], mouse[1])); else if (tw) setHover(null);
@@ -356,4 +376,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+window.__setCam = (p, l, fo) => { tw = null; camPos.set(...p); camLook.set(...l); camUp.set(0, 1, 0); P.setFisheye(THREE.MathUtils.degToRad(fo)); };
 window.__room = { goView, setTime, openShelf, chooseCart, P, R, startDrive, stopDrive, toggleChase, state: () => state };
