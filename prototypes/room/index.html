@@ -53,6 +53,14 @@ body.driving #views{display:none}
 #ad.canvas{width:180px;height:150px}#ad.canvas .sheet,#ad.canvas .pin,#ad.canvas .clip{display:none}#ad.canvas .paper{padding:0;background:none;box-shadow:none}#ad.canvas .slot{outline:1px dashed #a89fb466;background:none;color:#6b6578}
 #ad small{position:absolute;left:5px;top:3px;font:400 7px "Press Start 2P";color:#b0a9bb}
 #ad em{font-style:normal;font-weight:400;font-size:10.5px;opacity:.8}
+#np{display:none;left:18px;bottom:64px;align-items:center;gap:4px;padding:5px 6px 5px 12px;border-radius:99px;background:rgba(17,14,26,.85);font-weight:800;font-size:13px;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+#np.on{display:flex}#np .t{display:flex;flex-direction:column;line-height:1.15;margin-right:6px;min-width:96px}#np .t small{font-weight:400;font-size:11px;opacity:.65}
+#np button{all:unset;cursor:pointer;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:#3a3550}
+#np button:hover{background:#4a4566}#np #npp{background:#ffd23f;color:#1d1a26}
+#np input{width:64px;accent-color:#ffd23f;margin:0 4px}
+#np .bar{position:absolute;left:14px;right:14px;bottom:2px;height:2px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}#np .bar i{display:block;height:100%;width:0;background:#ffd23f}
+body.driving #np{display:none}
+@media (max-width:700px){#np{left:12px;bottom:112px}#np input{display:none}}
 .toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#fff;color:#1d1a2f;padding:14px 20px;border-radius:12px;font-weight:700;z-index:99;opacity:0;transition:.25s;pointer-events:none}.toast.on{opacity:1}
 @media (max-width:700px){#back{bottom:auto;top:60px;left:12px}#brand span{display:none}#views{top:auto;bottom:66px}#times{top:12px}#fishw{display:none}#hint{bottom:14px;font-size:12px}#ad.dock{width:340px;height:76px;right:50%;transform:translateX(50%);top:58px}#ad.dock .paper{padding:16px 10px 10px}#ad.dock .slot{width:320px;height:50px;flex-direction:row;gap:8px}#ad.dock .sheet{display:none}#card{right:12px;left:12px;width:auto;bottom:110px}}
 </style></head><body>
@@ -66,6 +74,7 @@ body.driving #views{display:none}
 <button id="back">← 回到房间</button>
 <div class="ui" id="card"></div>
 <div id="ad"><div class="sheet s1"></div><div class="sheet s2"></div><div class="paper"><i class="pin l"></i><i class="pin r"></i><i class="clip"></i><div class="slot"><small>AD</small>广告位<em>Google 广告显示在这里</em></div></div></div>
+<div class="ui" id="np"><div class="t"><span id="npt">口袋赛车</span><small id="nps">1 / 6</small></div><button id="npb" title="上一首">⏮</button><button id="npp" title="播放 / 暂停">⏸</button><button id="npn" title="下一首">⏭</button><input id="npv" type="range" min="0" max="1" step="0.01" value="0.8" title="音量"><div class="bar"><i id="npbar"></i></div></div>
 <div class="toast" id="toast"></div>
 <div class="ui" id="drivebar"><span>🎮 开遥控车</span><button id="chase">车后视角</button><button id="drivex">停车</button></div>
 <div class="ui" id="joy"><i></i></div>

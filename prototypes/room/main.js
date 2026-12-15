@@ -4,7 +4,7 @@ import { FisheyePixel } from './pipeline.js';
 import { buildRoom, makeCart, ROOM, LAYOUT } from './room.js';
 import { glows } from './kit.js';
 import { Boy } from './boy.js';
-import { createMusic } from './music.js';
+import { createPlaylist } from './playlist.js';
 
 const $ = id => document.getElementById(id);
 const cv = $('c');
@@ -114,7 +114,8 @@ function clickId(id) {
   else if (id.startsWith('poster:')) { const i = GAMES.findIndex(g => g.id === id.slice(7)); openShelf(); setTimeout(() => chooseCart(i), 900); }
   else if (id === 'cat') { const snd = R.catObj.poke(); catSound(snd); }
   else if (id === 'car') { if (!R.toys.car.driving) startDrive(); else stopDrive(); }
-  else if (id === 'amp') { audio(); if (!AC) return; MUSIC = MUSIC || createMusic(AC); const on = MUSIC.toggle(); setAmpLabel(on); toast(on ? '放歌啦 · 再点一下音箱关掉' : '音乐关了'); }
+  else if (id === 'amp') { if (!music()) return; const on = MUSIC.toggle(); toast(on ? `♪ ${MUSIC.track.title} · 点音箱顶上的旋钮切歌` : '音乐暂停了'); }
+  else if (id === 'amp:next') { if (!music()) return; knobT = 0.5; if (!MUSIC.playing) MUSIC.play(); else MUSIC.next(); toast(`♪ ${MUSIC.index + 1} / ${MUSIC.tracks.length} · ${MUSIC.track.title}`); }
   else if (id.startsWith('prop:')) { audio(); R.floor.poke(+id.slice(5)); }
   else if (id === 'pizza') { audio(); const m = R.floor.clickPizza(); if (m) toast(m); }
   else if (id && id.startsWith('inst:')) { const k = id.slice(5); R.toys.hit(k); playInst(k); }
@@ -143,8 +144,27 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { KEYS.delete(e.key.toLowerCase()); if (R.toys.car.driving) keyInput(); });
 addEventListener('blur', () => { KEYS.clear(); if (R.toys.car.driving) keyInput(); });
 const setLabel = (id, label) => R.clickables.forEach(o => { if (o.userData.hit && o.userData.hit.id === id) o.userData.hit.label = label; });
-const setAmpLabel = (on) => setLabel('amp', on ? '音箱 · 再点一下关掉' : '音箱 · 点一下放首歌');
-let MUSIC = null;
+const setAmpLabel = (on) => setLabel('amp', on ? '音箱 · 再点一下暂停' : '音箱 · 点一下放歌');
+let MUSIC = null, knobT = 0;
+// 歌单 + 左下角的小播放条
+function music() {
+  audio(); if (!AC) return null;
+  if (!MUSIC) {
+    MUSIC = createPlaylist(AC, { onChange: npSync });
+    $('npp').onclick = () => MUSIC.toggle();
+    $('npn').onclick = () => { knobT = 0.5; if (!MUSIC.playing) MUSIC.play(); else MUSIC.next(); };
+    $('npb').onclick = () => { knobT = 0.5; MUSIC.prev(); };
+    $('npv').value = MUSIC.volume; $('npv').oninput = (e) => { MUSIC.volume = +e.target.value; };
+    setInterval(() => { const d = MUSIC.duration(); $('npbar').style.width = d ? (MUSIC.time() / d * 100).toFixed(1) + '%' : '0'; }, 500);
+  }
+  return MUSIC;
+}
+function npSync(M) {
+  $('np').classList.add('on');
+  $('npt').textContent = M.track.title; $('nps').textContent = `${M.index + 1} / ${M.tracks.length} · ${M.track.style}`;
+  $('npp').textContent = M.playing ? '⏸' : '▶';
+  setAmpLabel(M.playing);
+}
 function startDrive() {
   setLabel('car', '遥控车 · 再点一下停车');
   if (state !== 'room') back();
@@ -419,8 +439,9 @@ let noteT = 0, nodK = 0;
 function musicFx(t, dt) {
   const on = MUSIC && MUSIC.playing, b = on ? MUSIC.beat() : 0;
   R.amp.cone.scale.set(1 + b * 0.08, 1 + b * 0.08, 1 + b * 1.5); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
+  if (knobT > 0) { knobT -= dt; R.amp.knobs.forEach((k, i) => { k.rotation.y += dt * (i === 3 ? 9 : 2); }); }
   nodK += ((on ? 1 : 0) - nodK) * Math.min(1, dt * 3);
-  if (nodK > 0.01) { const b = MUSIC.beats(); boy.headTilt.rotation.z += Math.sin(b * Math.PI) * 0.03 * (0.75 + 0.25 * Math.sin(t * 0.37)) * nodK; }   // 跟着音乐很轻地左右晃（两拍一个来回，幅度带一点随机感，像人不像机器）
+  if (nodK > 0.01) { const sw = Math.sin(t * 1.7) * 0.7 + Math.sin(t * 0.9 + 1.3) * 0.3; boy.headTilt.rotation.z += sw * 0.028 * nodK; boy.head.rotation.y += Math.sin(t * 0.8 + 0.5) * 0.02 * nodK; }   // 听歌时慢慢地、松松地左右晃（大约 3~4 秒一个来回，不卡拍子，两种快慢叠在一起，像人不像机器）
   const base = new THREE.Vector3(); R.amp.g.getWorldPosition(base);
   noteT -= dt; if (on && noteT <= 0) { noteT = 0.55; const n = notes.find(n => n.t > 2.2); if (n) { n.t = 0; n.x = (Math.random() - 0.5) * 0.4; n.z = (Math.random() - 0.5) * 0.3; } }
   for (const n of notes) { n.t += dt; n.s.visible = n.t < 2.2; if (!n.s.visible) continue; n.s.position.set(base.x - 0.25 + n.z, 0.75 + n.t * 0.45, base.z + n.x + Math.sin(n.t * 3 + n.x * 10) * 0.08); n.s.material.opacity = Math.min(1, n.t * 4) * Math.min(1, (2.2 - n.t) * 1.5); }
