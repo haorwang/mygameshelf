@@ -4,7 +4,7 @@ import { FisheyePixel } from './pipeline.js';
 import { buildRoom, makeCart, ROOM, LAYOUT } from './room.js';
 import { glows } from './kit.js';
 import { Boy } from './boy.js';
-import { createMusic } from './music.js';
+import { createPlaylist } from './playlist.js';
 
 const $ = id => document.getElementById(id);
 const cv = $('c');
@@ -114,7 +114,8 @@ function clickId(id) {
   else if (id.startsWith('poster:')) { const i = GAMES.findIndex(g => g.id === id.slice(7)); openShelf(); setTimeout(() => chooseCart(i), 900); }
   else if (id === 'cat') { const snd = R.catObj.poke(); catSound(snd); }
   else if (id === 'car') { if (!R.toys.car.driving) startDrive(); else stopDrive(); }
-  else if (id === 'amp') { audio(); if (!AC) return; MUSIC = MUSIC || createMusic(AC); const on = MUSIC.toggle(); setAmpLabel(on); toast(on ? '放歌啦 · 再点一下音箱关掉' : '音乐关了'); }
+  else if (id === 'amp') { if (!music()) return; const on = MUSIC.toggle(); toast(on ? `♪ ${MUSIC.track.title} · 点音箱顶上的旋钮切歌` : '音乐暂停了'); }
+  else if (id === 'amp:next') { if (!music()) return; knobT = 0.5; if (!MUSIC.playing) MUSIC.play(); else MUSIC.next(); toast(`♪ ${MUSIC.index + 1} / ${MUSIC.tracks.length} · ${MUSIC.track.title}`); }
   else if (id.startsWith('prop:')) { audio(); R.floor.poke(+id.slice(5)); }
   else if (id === 'pizza') { audio(); const m = R.floor.clickPizza(); if (m) toast(m); }
   else if (id && id.startsWith('inst:')) { const k = id.slice(5); R.toys.hit(k); playInst(k); }
@@ -143,8 +144,27 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { KEYS.delete(e.key.toLowerCase()); if (R.toys.car.driving) keyInput(); });
 addEventListener('blur', () => { KEYS.clear(); if (R.toys.car.driving) keyInput(); });
 const setLabel = (id, label) => R.clickables.forEach(o => { if (o.userData.hit && o.userData.hit.id === id) o.userData.hit.label = label; });
-const setAmpLabel = (on) => setLabel('amp', on ? '音箱 · 再点一下关掉' : '音箱 · 点一下放首歌');
-let MUSIC = null;
+const setAmpLabel = (on) => setLabel('amp', on ? '音箱 · 再点一下暂停' : '音箱 · 点一下放歌');
+let MUSIC = null, knobT = 0;
+// 歌单 + 左下角的小播放条
+function music() {
+  audio(); if (!AC) return null;
+  if (!MUSIC) {
+    MUSIC = createPlaylist(AC, { onChange: npSync });
+    $('npp').onclick = () => MUSIC.toggle();
+    $('npn').onclick = () => { knobT = 0.5; if (!MUSIC.playing) MUSIC.play(); else MUSIC.next(); };
+    $('npb').onclick = () => { knobT = 0.5; MUSIC.prev(); };
+    $('npv').value = MUSIC.volume; $('npv').oninput = (e) => { MUSIC.volume = +e.target.value; };
+    setInterval(() => { const d = MUSIC.duration(); $('npbar').style.width = d ? (MUSIC.time() / d * 100).toFixed(1) + '%' : '0'; }, 500);
+  }
+  return MUSIC;
+}
+function npSync(M) {
+  $('np').classList.add('on');
+  $('npt').textContent = M.track.title; $('nps').textContent = `${M.index + 1} / ${M.tracks.length} · ${M.track.style}`;
+  $('npp').textContent = M.playing ? '⏸' : '▶';
+  setAmpLabel(M.playing);
+}
 function startDrive() {
   setLabel('car', '遥控车 · 再点一下停车');
   if (state !== 'room') back();
@@ -397,6 +417,7 @@ let noteT = 0, nodK = 0;
 function musicFx(t, dt) {
   const on = MUSIC && MUSIC.playing, b = on ? MUSIC.beat() : 0;
   R.amp.cone.scale.set(1 + b * 0.08, 1 + b * 0.08, 1 + b * 1.5); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
+  if (knobT > 0) { knobT -= dt; R.amp.knobs.forEach((k, i) => { k.rotation.y += dt * (i === 3 ? 9 : 2); }); }
   nodK += ((on ? 1 : 0) - nodK) * Math.min(1, dt * 3);
   if (nodK > 0.01) { const ph = MUSIC.phase(); boy.head.rotation.x += Math.abs(Math.sin(ph * Math.PI)) * 0.14 * nodK; boy.headTilt.rotation.z += Math.sin(ph * Math.PI * 2 / 2) * 0.06 * nodK; }
   const base = new THREE.Vector3(); R.amp.g.getWorldPosition(base);
