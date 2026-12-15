@@ -114,8 +114,9 @@ function clickId(id) {
   else if (id.startsWith('poster:')) { const i = GAMES.findIndex(g => g.id === id.slice(7)); openShelf(); setTimeout(() => chooseCart(i), 900); }
   else if (id === 'cat') { const snd = R.catObj.poke(); catSound(snd); }
   else if (id === 'car') { if (!R.toys.car.driving) startDrive(); else stopDrive(); }
-  else if (id === 'amp') { if (!music()) return; const on = MUSIC.toggle(); toast(on ? `♪ ${MUSIC.track.title} · 点墙上的磁带换歌` : '音乐暂停了'); }
-  else if (id === 'deck') { if (!music()) return; const on = MUSIC.toggle(); toast(on ? `♪ ${MUSIC.track.title}` : '磁带暂停了'); }
+  // 没在放：点音箱或卡带机都开始放；正在放：点音箱关掉，点卡带机下一首
+  else if (id === 'amp') { if (!music()) return; if (MUSIC.playing) { MUSIC.pause(); toast('音乐关了 · 再点音箱或卡带机重新放'); } else { MUSIC.play(); toast(`♪ ${MUSIC.track.title} · 点卡带机换下一首`); } }
+  else if (id === 'deck') { if (!music()) return; if (MUSIC.playing) { MUSIC.next(true); toast(`⏭ ${MUSIC.track.title} · ${MUSIC.track.style}`); } else { MUSIC.play(); toast(`♪ ${MUSIC.track.title} · 再点卡带机换下一首`); } }
   else if (id.startsWith('tape:')) { if (!music()) return; const i = +id.slice(5); if (i === MUSIC.index && MUSIC.playing) { toast(`♪ 正在放 · ${MUSIC.track.title}`); return; } MUSIC.playTrack(i); toast(`♪ ${MUSIC.track.title} · ${MUSIC.track.style}`); }
   else if (id.startsWith('prop:')) { audio(); R.floor.poke(+id.slice(5)); }
   else if (id === 'pizza') { audio(); const m = R.floor.clickPizza(); if (m) toast(m); }
@@ -145,7 +146,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { KEYS.delete(e.key.toLowerCase()); if (R.toys.car.driving) keyInput(); });
 addEventListener('blur', () => { KEYS.clear(); if (R.toys.car.driving) keyInput(); });
 const setLabel = (id, label) => R.clickables.forEach(o => { if (o.userData.hit && o.userData.hit.id === id) o.userData.hit.label = label; });
-const setAmpLabel = (on) => setLabel('amp', on ? '音箱 · 再点一下暂停' : '音箱 · 点一下放歌');
+const setAmpLabel = (on) => { setLabel('amp', on ? '音箱 · 点一下关掉音乐' : '音箱 · 点一下放歌'); setLabel('deck', on ? '卡带机 · 点一下换下一首' : '卡带机 · 点一下放歌'); };
 let MUSIC = null;
 // 歌单 + 左下角的小播放条
 function music() {

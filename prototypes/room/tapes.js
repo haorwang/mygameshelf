@@ -1,5 +1,6 @@
 // 音箱上的卡带机 + 墙上的磁带架（6 盘磁带 = 歌单 6 首）。
-// 点一盘磁带：它从架子上飞进卡带机（原来那盘飞回自己的格子），开始放这首；点卡带机 = 暂停 / 继续。
+// 点一盘磁带：它从架子上飞进卡带机（原来那盘飞回自己的格子），开始放这首。
+// 没在放歌时点卡带机 = 开始放；正在放时点卡带机 = 下一首（点音箱 = 关掉，在 main.js 里）。
 // 放歌时磁带的两个转轴在转、琴键式按键的「播放」键按下去、两条电平灯跟着低频跳。
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
 import { PAL, FB, toon, box, rbox, canvasTex } from './kit.js';
@@ -40,8 +41,12 @@ export function buildTapes(scene, R, { ampPos, ry, wallX, tracks }) {
   const hit = (o, id, label) => { o.userData.hit = { id, label }; clickables.push(o); };
 
   // ---------------- 卡带机：坐在音箱顶上，偏左一点
-  const dk = new FB().at(ampPos.x, ampPos.y, ampPos.z, ry);
-  const X = -0.1, Y = 0.65, Zf = 0.16;   // 机身中心 x、底面高度、前脸 z
+  // 卡带机放在音箱上方墙上的小搁板上（音箱本身不动）
+  const dk = new FB().at(wallX - 0.18, 0, ampPos.z, ry);
+  const X = -0.04, Y = 1.0, Zf = 0.16;   // 机身中心 x、底面高度、前脸 z
+  dk.b(0.6, 0.03, 0.34, PAL.wood, X, Y - 0.03, -0.0, true);                   // 搁板
+  dk.b(0.6, 0.01, 0.012, PAL.woodLight, X, Y - 0.025, 0.172, false);
+  for (const sx of [-1, 1]) { const br = dk.b(0.025, 0.16, 0.025, PAL.woodDark, X + sx * 0.24, Y - 0.19, -0.06); br.rotation.x = 0.7; dk.b(0.025, 0.2, 0.02, PAL.woodDark, X + sx * 0.24, Y - 0.2, -0.16, false); }
   const BEIGE = '#d9d2c3';
   dk.rb(0.52, 0.17, 0.26, 0.025, BEIGE, X, Y, -0.03);                        // 机身（米白塑料），前脸在 z=0.10
   dk.b(0.245, 0.17, 0.06, BEIGE, X + 0.1375, Y, 0.13, false);                // 右半边前脸
@@ -69,12 +74,12 @@ export function buildTapes(scene, R, { ampPos, ry, wallX, tracks }) {
   // 小提手
   dk.b(0.3, 0.018, 0.018, PAL.steel, X, Y + 0.26, -0.08, false);
   for (const sx of [-1, 1]) dk.b(0.018, 0.09, 0.018, PAL.steel, X + sx * 0.14, Y + 0.17, -0.08, false);
-  hit(dk.g, 'deck', '卡带机 · 点一下暂停 / 继续');
+  hit(dk.g, 'deck', '卡带机 · 点一下放歌');
   scene.add(dk.g);
   const deckSlot = new THREE.Object3D(); deckSlot.position.set(X - 0.1, Y + 0.092, 0.13); dk.g.add(deckSlot);
 
   // ---------------- 墙上的磁带架：两层木条，各放 3 盘，往后靠一点
-  const rk = new FB().at(wallX - 0.02, 0.98, ampPos.z + 0.02, ry);
+  const rk = new FB().at(wallX - 0.02, 1.38, ampPos.z - 0.02, ry);
   rk.rb(0.62, 0.46, 0.03, 0.012, PAL.woodDark, 0, 0, 0);
   for (const y of [0.03, 0.25]) { rk.b(0.6, 0.025, 0.09, PAL.wood, 0, y - 0.025, 0.045); rk.b(0.6, 0.03, 0.012, PAL.woodLight, 0, y - 0.01, 0.09, false); }
   rk.b(0.62, 0.018, 0.012, PAL.mustard, 0, 0.47, 0.012, false);
