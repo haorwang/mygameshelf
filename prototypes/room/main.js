@@ -63,16 +63,10 @@ const NIGHTS = [
   { name: '熔岩灯 + 落地灯', tip: '床头柜的熔岩灯从你这边透出一点粉橘色，加上落地灯', si: 0.6, sky: '#46507a', gnd: '#24202e', fi: 0.5, desk: 0, floor: 4.5, lava: 2.6, str: 0.6, cozy: 0.4, tv: 1.4, grade: [1.01, 0.97, 1.02] },
   { name: '小灯全开（调暗）', tip: '所有小灯都开着但都调暗，吊灯也开一点点，最温馨', si: 0.5, sky: '#5a5a80', gnd: '#2c2630', fi: 0.6, desk: 3, floor: 3.5, lava: 1.2, str: 1.4, cozy: 0.8, tv: 1.4, ceil: 3, lamp: 0.6, grade: [1.02, 0.98, 1.0] }
 ];
-let nightV = 0; try { nightV = Math.min(NIGHTS.length - 1, Math.max(0, +localStorage.getItem('room.night.v2') || 0)); } catch (e) {}
-function useNight(i) { nightV = i; PRE.night = Object.assign({}, NIGHT_BASE, NIGHTS[i]); try { localStorage.setItem('room.night.v2', i); } catch (e) {} }
+const nightV = 4;   // 用户 12-15 17:28 定了第 5 版「小灯全开（调暗）」：吊灯暗档微微亮着，切换条已去掉
+function useNight(i) { PRE.night = Object.assign({}, NIGHT_BASE, NIGHTS[i]); }
 useNight(nightV);
 let tod = 'day';
-// 夜晚灯光切换条：挂在右上角时间按钮下面，只在夜晚显示
-const nightBar = document.createElement('div'); nightBar.id = 'nights'; nightBar.className = 'ui';
-nightBar.innerHTML = '<b>夜晚灯光</b>' + NIGHTS.map((n, i) => `<button title="${n.tip}">${i + 1} ${n.name}</button>`).join('');
-document.body.appendChild(nightBar);
-{ const st = document.createElement('style'); st.textContent = '#nights{position:fixed;right:14px;bottom:14px;z-index:20;display:flex;flex-direction:column;gap:3px;padding:6px;border-radius:14px;background:rgba(17,14,26,.78);font:700 12px "Noto Sans SC";color:#ffd23f}#nights b{padding:2px 8px 4px}#nights button{all:unset;cursor:pointer;padding:5px 10px;border-radius:9px;color:rgba(255,255,255,.75);white-space:nowrap}#nights button.on{background:#ffd23f;color:#1d1a2f}@media (max-width:700px){#nights{bottom:110px;right:10px;flex-direction:row;flex-wrap:wrap;max-width:230px}#nights b{display:none}}body.driving #nights{display:none!important}'; document.head.appendChild(st); }
-nightBar.querySelectorAll('button').forEach((b, i) => b.onclick = () => { useNight(i); if (localTod() !== 'night') autoTime = false; setTime('night'); });
 function setTime(k) {
   tod = k; const p = PRE[k];
   sun.color.set(p.sun); sun.intensity = p.si;
@@ -81,7 +75,6 @@ function setTime(k) {
   desk.intensity = p.desk; ceil.intensity = p.ceil; cozy.intensity = p.cozy || 0; cozy.color.set(p.cozyC || '#ffc48a');
   desk.decay = k === 'night' ? 2 : 1.5; desk.distance = k === 'night' ? 3.6 : 5;
   floorL.intensity = p.floor || 0; lavaL.intensity = p.lava || 0; strL.intensity = p.str || 0; shadeMat.emissiveIntensity = (p.floor || 0) > 0 ? 0.9 : 0;
-  nightBar.style.display = k === 'night' ? '' : 'none'; nightBar.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === nightV));
   for (const g of glows) g.m.emissiveIntensity = (g.b || 0) + p.glow * g.s;
   if (lantMat && p.lamp != null) lantMat.emissiveIntensity = p.lamp;
   if (k === 'night' && !p.desk) for (const m of deskMats) m.emissiveIntensity = 0.03;
@@ -98,18 +91,7 @@ const grade = new THREE.Vector3(1, 1, 1);
 
 // ---------------- 男孩
 const boy = new Boy(); boy.root.scale.setScalar(boy.scaleRec ?? 0.85);
-// 肤色试色（用户 12-15：再深一点，给几档在夜里比）：夜晚灯光条下面一排色块，选了记在本机
-// 12-15 17:09 用户：色温再深一点 → 整排往深、往暖（偏橙红）挪，默认改成第 3 档
-const SKINS = ['#f4c29a', '#dca072', '#c98458', '#bb7448', '#ab643b', '#975532', '#80462a'];
-let skinV = Math.min(SKINS.length - 1, +(localStorage.getItem('room.skin.v2') ?? 2) || 0);
-{
-  const row = document.createElement('div'); row.className = 'skins';
-  row.innerHTML = '<span>肤色</span>' + SKINS.map((c, i) => `<i title="肤色 ${i + 1}" style="background:${c}">${i + 1}</i>`).join('');
-  nightBar.appendChild(row);
-  const st = document.createElement('style'); st.textContent = '#nights .skins{display:flex;flex-wrap:wrap;max-width:230px;align-items:center;gap:5px;padding:6px 6px 2px;border-top:1px solid rgba(255,255,255,.12);margin-top:3px}#nights .skins span{color:rgba(255,255,255,.6);margin-right:2px}#nights .skins i{all:unset;cursor:pointer;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 10px sans-serif;color:rgba(40,20,10,.55);box-shadow:inset 0 0 0 2px rgba(0,0,0,.15)}#nights .skins i.on{box-shadow:0 0 0 2px #ffd23f}'; document.head.appendChild(st);
-  const sw = row.querySelectorAll('i'), pick = i => { skinV = i; boy.setSkin(SKINS[i]); sw.forEach((b, j) => b.classList.toggle('on', j === i)); try { localStorage.setItem('room.skin.v2', i); } catch (e) {} };
-  sw.forEach((b, i) => b.onclick = () => pick(i)); pick(skinV);
-}
+// 肤色：用户 12-15 17:28 在 7 档里定了第 3 档 #c98458（写在 boy.js 的默认色里）
 { const [bx, bz] = LAYOUT.bean, f = Math.atan2(LAYOUT.boyFace[0] - bx, LAYOUT.boyFace[1] - bz); boy.root.position.set(bx - Math.sin(f) * 0.1, 0.5, bz - Math.cos(f) * 0.1); boy.root.rotation.y = f; }
 scene.add(boy.root);
 boy.root.traverse(o => { if (o.isMesh) o.userData.hitParent = boy.root; });

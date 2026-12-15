@@ -9,7 +9,7 @@ import { toon, rbox, canvasTex } from './kit.js';
 import { gamepad } from './room.js';
 
 const C = {
-  skin: '#f4c29a', blush: '#f2937f'   /* 用户 12-15：原来的 #ffd4ad 太白，调成更像真人的暖肤色 */, hair: '#2a2228', cap: '#ffd23f', capDark: '#e8a92c', capRed: '#e8505b',
+  skin: '#c98458', blush: '#e0735c'   /* 用户 12-15：#ffd4ad 太白 → #f4c29a 还要深、要暖 → 在 7 档里定了第 3 档 */, hair: '#2a2228', cap: '#ffd23f', capDark: '#e8a92c', capRed: '#e8505b',
   tee: '#f4efe4', stripe: '#2f3a5c', stripe2: '#9aa0ad', denim: '#5b84bd', denimD: '#45699c', denimL: '#86a9d6', button: '#e8b84a',
   sock: '#fbf6ea', shoe: '#e0444f', shoeD: '#b8323f', shoeW: '#fbf6ea', eye: '#1d1a26', mouth: '#8c3a40'
 };
