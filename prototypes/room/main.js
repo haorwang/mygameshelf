@@ -99,14 +99,15 @@ const grade = new THREE.Vector3(1, 1, 1);
 // ---------------- 男孩
 const boy = new Boy(); boy.root.scale.setScalar(boy.scaleRec ?? 0.85);
 // 肤色试色（用户 12-15：再深一点，给几档在夜里比）：夜晚灯光条下面一排色块，选了记在本机
-const SKINS = ['#f4c29a', '#e8b085', '#dca072', '#cc8c5e', '#b8784c'];
-let skinV = Math.min(SKINS.length - 1, +(localStorage.getItem('room.skin.v1') ?? 0) || 0);
+// 12-15 17:09 用户：色温再深一点 → 整排往深、往暖（偏橙红）挪，默认改成第 3 档
+const SKINS = ['#f4c29a', '#dca072', '#c98458', '#bb7448', '#ab643b', '#975532', '#80462a'];
+let skinV = Math.min(SKINS.length - 1, +(localStorage.getItem('room.skin.v2') ?? 2) || 0);
 {
   const row = document.createElement('div'); row.className = 'skins';
   row.innerHTML = '<span>肤色</span>' + SKINS.map((c, i) => `<i title="肤色 ${i + 1}" style="background:${c}">${i + 1}</i>`).join('');
   nightBar.appendChild(row);
-  const st = document.createElement('style'); st.textContent = '#nights .skins{display:flex;align-items:center;gap:5px;padding:6px 6px 2px;border-top:1px solid rgba(255,255,255,.12);margin-top:3px}#nights .skins span{color:rgba(255,255,255,.6);margin-right:2px}#nights .skins i{all:unset;cursor:pointer;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 10px sans-serif;color:rgba(40,20,10,.55);box-shadow:inset 0 0 0 2px rgba(0,0,0,.15)}#nights .skins i.on{box-shadow:0 0 0 2px #ffd23f}'; document.head.appendChild(st);
-  const sw = row.querySelectorAll('i'), pick = i => { skinV = i; boy.setSkin(SKINS[i]); sw.forEach((b, j) => b.classList.toggle('on', j === i)); try { localStorage.setItem('room.skin.v1', i); } catch (e) {} };
+  const st = document.createElement('style'); st.textContent = '#nights .skins{display:flex;flex-wrap:wrap;max-width:230px;align-items:center;gap:5px;padding:6px 6px 2px;border-top:1px solid rgba(255,255,255,.12);margin-top:3px}#nights .skins span{color:rgba(255,255,255,.6);margin-right:2px}#nights .skins i{all:unset;cursor:pointer;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 10px sans-serif;color:rgba(40,20,10,.55);box-shadow:inset 0 0 0 2px rgba(0,0,0,.15)}#nights .skins i.on{box-shadow:0 0 0 2px #ffd23f}'; document.head.appendChild(st);
+  const sw = row.querySelectorAll('i'), pick = i => { skinV = i; boy.setSkin(SKINS[i]); sw.forEach((b, j) => b.classList.toggle('on', j === i)); try { localStorage.setItem('room.skin.v2', i); } catch (e) {} };
   sw.forEach((b, i) => b.onclick = () => pick(i)); pick(skinV);
 }
 { const [bx, bz] = LAYOUT.bean, f = Math.atan2(LAYOUT.boyFace[0] - bx, LAYOUT.boyFace[1] - bz); boy.root.position.set(bx - Math.sin(f) * 0.1, 0.5, bz - Math.cos(f) * 0.1); boy.root.rotation.y = f; }
