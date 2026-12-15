@@ -45,6 +45,8 @@ def drums(S, kit, bar, pat, bus='drums', hat_pan=0.25, steps=16):
                 S.add(bus + '_s', kit.pick(kit.cl), at, -0.05, v * 0.8, jitter=0.002)
             elif key == 'C':
                 S.add(bus + '_cy', kit.pick(kit.cr), at, -0.45, v * 0.5)
+            elif key == 'tb':
+                S.add(bus + '_h', tamb(1), at, -0.4, v * 0.5, jitter=0.003)
             elif key == 'sh':
                 S.add(bus + '_h', kit.pick(kit.sh), at, -0.35, v * 0.35, jitter=0.004)
             elif key.startswith('t'):
@@ -138,3 +140,54 @@ def pluck_bass(m, dur, vel=0.8, bright=0.35, mute=0.15):
     x = pluck_string(m, dur, vel, bright, mute, t60=2.2, pickpos=0.22)
     x += 0.35 * vel * synth(m, dur, 'sine', 1, cutoff=20000, a=0.003, d=0.3, s=0.7, r=0.015, release_tail=0.14)
     return x
+
+
+def tamb(vel=1.0, seed=None):
+    n = sec(0.2)
+    t = tvec(n)
+    m = sum(k_pulse(np.full(n, f), 0.5, RNG.random()) for f in (5400, 6900, 8200, 9700))
+    x = sos_filter(0.4 * m / 4 + noise(n, seed), 'bandpass', [5000, 13000])
+    x *= np.minimum(t / 0.002, 1) * np.exp(-t / 0.06)
+    return x * vel
+
+
+def glock(m, dur, vel=0.6):
+    n = sec(1.4)
+    t = tvec(n)
+    f = mtof(m)
+    x = np.zeros(n)
+    for r, a, d in ((1, 1.0, 1.0), (2.76, 0.45, 0.35), (5.40, 0.2, 0.12), (8.93, 0.08, 0.06)):
+        x += a * np.sin(2 * np.pi * f * r * t) * np.exp(-t / d)
+    x[:20] *= np.linspace(0, 1, 20)
+    return x * vel
+
+
+def whistle(m, dur, vel=0.6, glide_from=None):
+    n = sec(dur + 0.12)
+    t = tvec(n)
+    f = vib(n, mtof(m), 0.3, 5.2, 0.2, glide_from=glide_from if glide_from is not None else -0.6, glide_t=0.05)
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR)
+    br = k_svf(noise(n), f, 0.9, 1) * 0.25
+    env = adsr(n, 0.03, 0.3, 0.85, 0.06, dur)
+    return (x + br) * env * vel
+
+
+def bubble(vel=0.5, f0=None):
+    f0 = f0 or RNG.uniform(350, 700)
+    n = sec(0.09)
+    t = tvec(n)
+    f = f0 * (1 + 2.5 * (t / t[-1]) ** 1.5)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.03) * np.minimum(t / 0.003, 1) * vel
+
+
+def epiano(m, dur, vel=0.6):
+    """FM 电钢琴：1:1 载波 + 衰减调制 + 14 倍“音叉”泛音"""
+    n = sec(dur + 0.6)
+    t = tvec(n)
+    f = mtof(m)
+    idx = (1.2 + 1.5 * vel) * np.exp(-t / 0.35)
+    x = np.sin(2 * np.pi * f * t + idx * np.sin(2 * np.pi * f * t))
+    x += 0.25 * vel * np.sin(2 * np.pi * f * 14 * t) * np.exp(-t / 0.03)
+    env = np.exp(-t / 1.6) * np.where(t < dur, 1.0, np.exp(-(t - dur) / 0.12))
+    env[:30] *= np.linspace(0, 1, 30)
+    return x * env * vel * (1 + 0.08 * np.sin(2 * np.pi * 4.5 * t))

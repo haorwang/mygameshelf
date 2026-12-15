@@ -425,7 +425,7 @@ class Song:
         return l16 * self.spb / 4
 
     def bus(self, name, chain=None, sends=None, duck=0.0, gain=1.0, width=1.0, post=None, target=None):
-        self.buses[name] = np.zeros((2, self.N))
+        self.buses[name] = np.zeros((2, self.N), dtype=np.float32)
         self.cfg[name] = dict(chain=chain, sends=sends or {}, duck=duck, gain=gain, width=width, post=post, target=target)
 
     def add(self, name, x, at, pan=0.0, gain=1.0, jitter=0.0):
@@ -460,10 +460,14 @@ class Song:
     def render(self, returns, master_chain, lufs=-13.5, sat=0.25):
         mix = np.zeros((2, self.N))
         sendbufs = {k: np.zeros((2, self.N)) for k in returns}
-        for name, x in self.buses.items():
+        for name in list(self.buses):
+            x = self.buses[name]
             c = self.cfg[name]
+            self.buses[name] = None
             if c['chain'] is not None:
                 x = c['chain'](x.astype(np.float32), SR).astype(np.float64)
+            else:
+                x = x.astype(np.float64)
                 x = x[:, :self.N] if x.shape[1] >= self.N else np.pad(x, ((0, 0), (0, self.N - x.shape[1])))
             if c['post'] is not None:
                 x = c['post'](x)

@@ -2,12 +2,12 @@
 // 两个 <audio> 轮流用，手动切歌时交叉淡入淡出；记住放到哪首哪秒；切到别的标签页自动暂停；手机锁屏能切歌。
 // 画面要的 beat()（喇叭一鼓一鼓）取低频能量，phase()（男孩点头）按每首的拍速算。
 export const TRACKS = [
-  { id: 'pocket-racer', title: '口袋赛车', style: '合成器电子摇滚', bpm: 128, file: 'music/01_pocket_racer.m4a' },
-  { id: 'bubblegum-disco', title: '泡泡糖迪斯科', style: '迪斯科放克', bpm: 116, file: 'music/03_bubblegum_disco.m4a' },
-  { id: 'skate-day', title: '滑板日', style: '冲浪摇滚', bpm: 168, file: 'music/04_skate_day.m4a' },
-  { id: 'soda-pop', title: '汽水泡泡', style: '独立流行', bpm: 112, file: 'music/06_soda_pop.m4a' },
-  { id: 'night-market', title: '夜市霓虹', style: '都市流行', bpm: 108, file: 'music/07_night_market.m4a' },
-  { id: 'weekend-ride', title: '周末飞车', style: '新浪潮强力流行', bpm: 138, file: 'music/08_weekend_ride.m4a' }
+  { id: 'pocket-racer', title: '口袋赛车', style: '合成器电子摇滚', bpm: 128, file: 'music/01_pocket_racer.mp3' },
+  { id: 'bubblegum-disco', title: '泡泡糖迪斯科', style: '迪斯科放克', bpm: 116, file: 'music/03_bubblegum_disco.mp3' },
+  { id: 'skate-day', title: '滑板日', style: '冲浪摇滚', bpm: 168, file: 'music/04_skate_day.mp3' },
+  { id: 'soda-pop', title: '汽水泡泡', style: '独立流行', bpm: 112, file: 'music/06_soda_pop.mp3' },
+  { id: 'night-market', title: '夜市霓虹', style: '都市流行', bpm: 108, file: 'music/07_night_market.mp3' },
+  { id: 'weekend-ride', title: '周末飞车', style: '新浪潮强力流行', bpm: 138, file: 'music/08_weekend_ride.mp3' }
 ];
 const KEY = 'room.music.v1', XFADE = 1.5;
 
@@ -90,7 +90,8 @@ export function createPlaylist(AC, { onChange } = {}) {
       const e = s / n / 255; slow += (e - slow) * 0.04;   // 跟慢均值比，冒出来的那一下才算“咚”
       return Math.max(0, Math.min(1, (e - slow) / 0.1));
     },
-    phase() { return wantPlay ? (P.time() * TRACKS[idx].bpm / 60) % 1 : 0; }
+    phase() { return wantPlay ? (P.time() * TRACKS[idx].bpm / 60) % 1 : 0; },
+    beats() { return wantPlay ? P.time() * TRACKS[idx].bpm / 60 : 0; }
   };
   return P;
 }
