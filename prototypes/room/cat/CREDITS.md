@@ -1,10 +1,10 @@
 # 猫叫录音来源
 
-全部来自 Wikimedia Commons，许可是 CC0 或公有领域：可以商用，不需要署名。剪成单声道短 mp3，响度已对齐。
+全部剪自 Freesound 上的「Kitten meows」（作者 Luke100000，录的是他 8 周大的小奶猫）：
+https://freesound.org/people/Luke100000/sounds/476918/
 
-| 文件 | 原始文件 | 许可 |
-|---|---|---|
-| meow1.mp3 | File:2015-11-24.νιαούρισμα.Νιάου.noise reduced.flac | CC0 |
-| meow2.mp3、mrrp.mp3 | File:Meow of a pleading cat.oga（Heismark） | 公有领域 |
-| meow3.mp3 | File:NoTrip.ogg | 公有领域 |
-| angry.mp3 | File:Meow of a Siamese cat - freemaster2.wav（原出 Freesound） | CC0 |
+许可：Creative Commons 0（CC0），可以商用，不需要署名。剪成了单声道短 mp3，响度已对齐。
+
+- meow1–meow4：普通的奶声「咪～」
+- mrrp：被吵醒时短短一声
+- angry：第三下戳它时，连着两声不耐烦的「咪！咪！」

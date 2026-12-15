@@ -24,10 +24,13 @@ const fill = new THREE.HemisphereLight('#8f6ff0', '#8a6a9a', 1.4); scene.add(fil
 const ceil = new THREE.PointLight('#ffe2b0', 0, 14, 1.2); ceil.position.set(0.4, 2.7, -0.4); ceil.castShadow = true; ceil.shadow.mapSize.set(1024, 1024); scene.add(ceil);
 const desk = new THREE.PointLight('#ffd08a', 0, 5, 1.5); desk.position.set(-3.2, 1.55, -1.35); scene.add(desk);
 const tvL = new THREE.PointLight('#7fd0ff', 0, 6, 1.4); tvL.position.set(1.95, 1.3, -1.3); scene.add(tvL);
+// 夜里的暖光（用户 12-15：夜里男孩被电视的蓝光和月光打得发灰发紫，看着吓人）：从床这边斜着照向懒人沙发的一盏暖色小灯，
+// 像床头小夜灯 / 灯串的光，让他脸上是柔和的暖色；白天不开
+const cozy = new THREE.PointLight('#ffc48a', 0, 4.2, 1.4); cozy.position.set(0.9, 1.75, 1.3); scene.add(cozy);
 const PRE = {
   day: { sun: '#fff0d6', si: 2.6, from: [0.25, 0.75, -1], sky: '#b49cff', gnd: '#c8a8c8', fi: 2.1, ceil: 11, desk: 0, glow: 0, grade: [1.04, 1.02, 1], skyTop: '#6cc4e8', skyBot: '#cdeef2', sunC: '#fff3c2', sunY: 12, stars: 0 },
-  sunset: { sun: '#ffab6b', si: 3.0, from: [0.6, 0.35, -1], sky: '#c07ab8', gnd: '#7a5a8a', fi: 1.4, ceil: 8, desk: 10, glow: 0.45, grade: [1.08, 0.95, 0.93], skyTop: '#5d6fb8', skyBot: '#ffb36b', sunC: '#ffd27a', sunY: 3, stars: 0 },
-  night: { sun: '#9fb2ff', si: 0.7, from: [-0.3, 0.8, -1], sky: '#5a5ea8', gnd: '#2c2850', fi: 1.1, ceil: 0, desk: 14, glow: 1, grade: [0.92, 0.96, 1.12], skyTop: '#0e1630', skyBot: '#27406a', sunC: '#f4f1e0', sunY: 14, stars: 1 }
+  sunset: { sun: '#ffab6b', si: 3.0, from: [0.6, 0.35, -1], sky: '#c07ab8', gnd: '#7a5a8a', fi: 1.4, ceil: 8, desk: 10, cozy: 1.5, glow: 0.45, grade: [1.08, 0.95, 0.93], skyTop: '#5d6fb8', skyBot: '#ffb36b', sunC: '#ffd27a', sunY: 3, stars: 0 },
+  night: { sun: '#b9c3f0', si: 0.5, from: [-0.3, 0.8, -1], sky: '#7a70a8', gnd: '#4a3a4e', fi: 1.0, ceil: 0, desk: 11, cozy: 5, glow: 1, grade: [1.0, 0.96, 1.02], skyTop: '#0e1630', skyBot: '#27406a', sunC: '#f4f1e0', sunY: 14, stars: 1 }
 };
 let tod = 'day';
 function setTime(k) {
@@ -35,7 +38,7 @@ function setTime(k) {
   sun.color.set(p.sun); sun.intensity = p.si;
   const d = new THREE.Vector3(...p.from).normalize(); sun.position.copy(d.multiplyScalar(25)); sun.target.position.set(0, 0, 0);
   fill.color.set(p.sky); fill.groundColor.set(p.gnd); fill.intensity = p.fi;
-  desk.intensity = p.desk; ceil.intensity = p.ceil;
+  desk.intensity = p.desk; ceil.intensity = p.ceil; cozy.intensity = p.cozy || 0;
   for (const g of glows) g.m.emissiveIntensity = (g.b || 0) + p.glow * g.s;
   const c = R.sky.userData.canvas, g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, p.skyTop); gr.addColorStop(1, p.skyBot); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); R.sky.needsUpdate = true;
   R.sun.material.color.set(p.sunC); R.sun.position.y = p.sunY; R.stars.visible = !!p.stars;
@@ -282,7 +285,7 @@ function drawTv(t, dt) {
   }
   R.tvTex.needsUpdate = true;
   const on = tvState.mode !== 'idle';
-  tvL.color.set(on ? GAMES[tvState.i].bg : '#3f6fff'); tvL.intensity = (tod === 'day' ? 2 : 9) * (on ? 1.3 : 0.7);
+  tvL.color.set(on ? GAMES[tvState.i].bg : '#8fb0ff'); tvL.intensity = (tod === 'day' ? 2 : 4.5) * (on ? 1.3 : 0.6);   // 夜里电视光别太蓝太强，不然男孩脸发紫
 }
 
 // ---------------- 广告位：钉在画架上的一叠纸。谷歌广告不能缩放，所以用固定 180×150 的「小长方形」，外面一圈是纸边、图钉和夹子。
@@ -337,17 +340,15 @@ function catVoice(at, dur, f0, f1, f2, open, v) {
   return g;
 }
 function meow() { catSound('meow'); }
-// 真猫录音（用户 12-15：不要合成器做的）。来源 Wikimedia Commons，全是 CC0 / 公有领域，可商用、不用署名：
-//   meow1 = 2015-11-24.νιαούρισμα.Νιάου.noise reduced.flac（CC0）
-//   meow2、mrrp = Meow of a pleading cat.oga（公有领域，Heismark）
-//   meow3 = NoTrip.ogg（公有领域）
-//   angry = Meow of a Siamese cat - freemaster2.wav（CC0，暹罗猫低沉的不耐烦叫声，第三下戳它时用）
+// 真猫录音（用户 12-15：不要合成器做的，而且要小奶猫的声音，不要大猫）。
+//   全部剪自 Freesound 476918「Kitten meows」（Luke100000，8 周大的小奶猫，CC0：可商用、不用署名）
+//   meow1–4 = 普通的奶声「咪～」，mrrp = 被吵醒时短短一声，angry = 第三下戳它时连着两声不耐烦的「咪！咪！」
 // 剪成单声道短 mp3、响度对齐。没加载好之前退回到下面的合成声音。
-const CAT_SND = { meow: ['meow1', 'meow2', 'meow3'], mrrp: ['mrrp'], hiss: ['angry'] }, catBuf = {};
+const CAT_SND = { meow: ['meow1', 'meow2', 'meow3', 'meow4'], mrrp: ['mrrp'], hiss: ['angry'] }, catBuf = {};
 let catLoading = false, catWait = null;   // 第一次点猫时录音还没下完：等它下完再叫（最多等 1.5 秒），不先放合成声
 function loadCat() {
   if (catLoading || !AC) return; catLoading = true;
-  for (const n of ['meow1', 'meow2', 'meow3', 'mrrp', 'angry']) fetch('cat/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { catBuf[n] = buf; if (catWait && CAT_SND[catWait.k].includes(n) && performance.now() - catWait.t < 1500) { const k = catWait.k; catWait = null; catRec(k); } }).catch(() => {});
+  for (const n of ['meow1', 'meow2', 'meow3', 'meow4', 'mrrp', 'angry']) fetch('cat/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { catBuf[n] = buf; if (catWait && CAT_SND[catWait.k].includes(n) && performance.now() - catWait.t < 1500) { const k = catWait.k; catWait = null; catRec(k); } }).catch(() => {});
 }
 let lastMeow = -1;
 function catRec(k) {
