@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>男孩听歌晃头 · 调参台</title>
-<meta name="claude:search" content="把卧室首页的方头男孩单独拿出来，六个版本并排同时晃头：现在线上版、很轻很慢、随意晃、松松地跟拍、偶尔晃一阵、身体带着晃。每个版本的幅度、频率、不精确程度、停顿、跟拍程度、身体参与都可以拖滑块调，还能放一首样曲对着看。">
+<meta name="claude:search" content="把卧室首页的方头男孩单独拿出来，六个版本并排同时晃头，都从用户调出来的那组（歪头 4.8°、转头 1.6°、1.2 秒一个来回）出发：再快一点、有点人味、一拍晃一下、肩膀也跟着、晃一阵停一下。每个版本的幅度、频率、不精确程度、停顿、跟拍程度、身体参与都可以拖滑块调，还能放一首样曲对着看。">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#1d1a2f}
@@ -48,7 +48,7 @@ button.on,button:hover{background:#ffd23f;color:#1d1a2f}
 <div id="panel">
   <h2 id="selname"></h2>
   <p>点左边任意一格选中它，在这里拖滑块调。格子里黄色的小曲线是最近 12 秒头往左往右歪了多少，越乱越像人。</p>
-  <div id="sinesnote">这一版是线上现在用的公式，只能调幅度和快慢。</div>
+  <div id="sinesnote">这一版是两条正弦叠起来的规律晃法（第一轮的第 1 格），「时不时停下来」和「跟拍」对它不起作用。</div>
   <div id="params"></div>
   <label class="row" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="step10" style="width:auto">一秒 10 帧地动（像素动画那种一顿一顿）</label>
   <div class="btns"><button id="zoom">放大这一格</button><button id="reset">恢复这一版</button><button id="copy">复制参数</button></div>

@@ -5,6 +5,7 @@ import { buildRoom, makeCart, ROOM, LAYOUT } from './room.js';
 import { glows } from './kit.js';
 import { Boy } from './boy.js';
 import { createPlaylist } from './playlist.js';
+import { Sway } from './sway.js';
 
 const $ = id => document.getElementById(id);
 const cv = $('c');
@@ -475,16 +476,20 @@ const notes = [];
   for (let i = 0; i < 6; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: nt, transparent: true, depthWrite: false, color: ['#ffd23f', '#9fd3c7', '#ff8fa3'][i % 3] })); s.scale.setScalar(0.16); s.visible = false; scene.add(s); notes.push({ s, t: 9 }); }
 }
 let noteT = 0, nodK = 0;
+const boySway = new Sway({ kind: 'swing', tilt: 4.5, yaw: 1.6, period: 1.03, irr: 0.35, pause: 0.05, beat: 0.85, body: 0.45 }, 7);
 function musicFx(t, dt) {
   const on = MUSIC && MUSIC.playing, b = on ? MUSIC.beat() : 0;
   R.amp.cone.scale.set(1, 1, 1 + b * 0.8); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
   R.tapes.update(t, dt, on, b);
   nodK += ((on ? 1 : 0) - nodK) * Math.min(1, dt * 3);
-  // 听歌时慢慢地、松松地左右晃（大约 3~4 秒一个来回，不卡拍子）。晃动放在头里单独的一层上，直接设角度：
-  // 男孩自己的动画是 10fps 一步，如果往他的角度上「累加」，两步之间会越加越多再弹回去，看起来就是一秒抖好几下
+  // 听歌时晃头（用户 12-15 在调参台挑的「4 的节奏 + 5 的身体」，不要 6 的停顿）：一拍晃一下、大致踩拍但会早会晚，肩膀带着头一起晃，
+  // 晃一阵歇一会儿；他回头看你（或挥手）的时候很快停下来。参数见 sway.js / 调参台 prototypes/swaylab。
+  // 晃动放在头里单独的一层上，直接设角度：男孩自己的动画是 10fps 一步，往他的角度上「累加」会一秒抖好几下
   if (!boy.sway) { boy.sway = new THREE.Group(); while (boy.headTilt.children.length) boy.sway.add(boy.headTilt.children[0]); boy.headTilt.add(boy.sway); }
-  const sw = Math.sin(t * 1.7) * 0.7 + Math.sin(t * 0.9 + 1.3) * 0.3;
-  boy.sway.rotation.set(0, Math.sin(t * 0.8 + 0.5) * 0.02 * nodK, sw * 0.028 * nodK);
+  const looking = boy.look || boy.wave > 0, beatLen = on && MUSIC.track ? 60 / MUSIC.track.bpm : 0.5;
+  const o = boySway.update(dt, on && !looking, on ? MUSIC.time() : t, beatLen, looking ? 5 : 1.2);
+  boy.sway.rotation.set(0, o.yaw, o.roll);
+  boy.upper.rotation.z = o.body;
   const base = new THREE.Vector3(); R.amp.g.getWorldPosition(base);
   noteT -= dt; if (on && noteT <= 0) { noteT = 0.55; const n = notes.find(n => n.t > 2.2); if (n) { n.t = 0; n.x = (Math.random() - 0.5) * 0.4; n.z = (Math.random() - 0.5) * 0.3; } }
   for (const n of notes) { n.t += dt; n.s.visible = n.t < 2.2; if (!n.s.visible) continue; n.s.position.set(base.x - 0.25 + n.z, 0.75 + n.t * 0.45, base.z + n.x + Math.sin(n.t * 3 + n.x * 10) * 0.08); n.s.material.opacity = Math.min(1, n.t * 4) * Math.min(1, (2.2 - n.t) * 1.5); }

@@ -6,13 +6,13 @@ import { Sway, PARAMS, DEFAULTS } from './sway.js';
 
 const $ = (id) => document.getElementById(id);
 const BPM = 116, BEAT = 60 / BPM;
-const PRESETS = [
-  { name: '现在线上这版', sub: '两条正弦叠起来，很规律', p: { kind: 'sines', tilt: 1.6, yaw: 1.15, period: 3.7, irr: 0, pause: 0, beat: 0, body: 0 } },
-  { name: '很轻、很慢', sub: '几乎看不出，偶尔停', p: { tilt: 1.0, yaw: 0.6, period: 4.6, irr: 0.5, pause: 0.25, beat: 0, body: 0 } },
-  { name: '随意晃', sub: '大一点，每下都不一样', p: { tilt: 2.3, yaw: 1.3, period: 3.2, irr: 0.75, pause: 0.15, beat: 0, body: 0.2 } },
-  { name: '松松地跟拍', sub: '大致落在拍子上，但会早会晚', p: { tilt: 1.8, yaw: 1.0, period: 4.1, irr: 0.5, pause: 0.1, beat: 0.8, body: 0.2 } },
-  { name: '偶尔晃一阵', sub: '晃几下，歇一会儿', p: { tilt: 2.0, yaw: 1.1, period: 3.0, irr: 0.6, pause: 0.75, beat: 0.3, body: 0.15 } },
-  { name: '身体带着晃', sub: '肩膀先动，头跟着', p: { tilt: 1.4, yaw: 0.8, period: 3.9, irr: 0.5, pause: 0.2, beat: 0, body: 0.65 } }
+const PRESETS = [   // 第二轮：都从用户在第 1 格调出来的那组出发（歪头 4.8°、转头 1.6°、1.2 秒一个来回）
+  { name: '你调的这版', sub: '4.8° · 1.6° · 1.2 秒', p: { kind: 'sines', tilt: 4.8, yaw: 1.6, period: 1.2, irr: 0, pause: 0, beat: 0, body: 0 } },
+  { name: '4 的节奏 + 5 的身体', sub: '房间里用的就是这版', p: { kind: 'swing', tilt: 4.5, yaw: 1.6, period: 1.03, irr: 0.35, pause: 0.05, beat: 0.85, body: 0.45 } },
+  { name: '有点人味', sub: '同样快慢，但一阵大一阵小、忽快忽慢', p: { kind: 'sines', tilt: 4.8, yaw: 1.6, period: 1.2, irr: 0.6, pause: 0, beat: 0, body: 0 } },
+  { name: '一拍晃一下', sub: '大致踩在拍子上，会早会晚', p: { kind: 'swing', tilt: 4.5, yaw: 1.6, period: 1.03, irr: 0.35, pause: 0.05, beat: 0.85, body: 0 } },
+  { name: '肩膀也跟着', sub: '身体带着头一起晃', p: { kind: 'sines', tilt: 4.8, yaw: 1.6, period: 1.2, irr: 0.3, pause: 0, beat: 0, body: 0.45 } },
+  { name: '晃一阵停一下', sub: '晃几下，歇一会儿再晃', p: { kind: 'swing', tilt: 4.8, yaw: 1.6, period: 1.2, irr: 0.45, pause: 0.55, beat: 0.4, body: 0.15 } }
 ];
 
 // ---------------- 场景：六个男孩各坐一个懒人沙发，彼此隔得很远，每格一个镜头
@@ -72,7 +72,7 @@ V.forEach(v => {
   d.innerHTML = `<div class="hd"><b>${v.i + 1}</b><span>${v.name}</span></div><small>${v.sub}</small><canvas width="180" height="30"></canvas><em></em>`;
   d.onclick = () => select(v.i); labs.appendChild(d); v.el = d; v.spark = d.querySelector('canvas').getContext('2d'); v.em = d.querySelector('em');
 });
-function sumText(p) { return p.kind === 'sines' ? `${p.tilt.toFixed(1)}° · ${p.period.toFixed(1)} 秒一个来回 · 很规律` : `${p.tilt.toFixed(1)}° · ${p.period.toFixed(1)} 秒 · 不精确 ${Math.round(p.irr * 100)}%${p.beat > 0 ? ` · 跟拍 ${Math.round(p.beat * 100)}%` : ''}${p.body > 0 ? ` · 身体 ${Math.round(p.body * 100)}%` : ''}`; }
+function sumText(p) { return p.kind === 'sines' ? `${p.tilt.toFixed(1)}° · ${p.period.toFixed(2)} 秒一个来回${p.irr > 0 ? ` · 不精确 ${Math.round(p.irr * 100)}%` : ' · 很规律'}${p.body > 0 ? ` · 身体 ${Math.round(p.body * 100)}%` : ''}` : `${p.tilt.toFixed(1)}° · ${p.period.toFixed(2)} 秒 · 不精确 ${Math.round(p.irr * 100)}%${p.beat > 0 ? ` · 跟拍 ${Math.round(p.beat * 100)}%` : ''}${p.body > 0 ? ` · 身体 ${Math.round(p.body * 100)}%` : ''}`; }
 function placeLabels() {
   V.forEach(v => {
     const c = cells.find(c => c.id === v.i); v.el.style.display = c ? '' : 'none'; if (!c) return;
@@ -86,7 +86,7 @@ function drawSpark(v) {
   const g = v.spark, n = v.trace.length; g.clearRect(0, 0, 180, 30);
   g.strokeStyle = '#ffffff33'; g.beginPath(); g.moveTo(0, 15); g.lineTo(180, 15); g.stroke();
   g.strokeStyle = '#ffd23f'; g.lineWidth = 1.5; g.beginPath();
-  for (let k = 0; k < n; k++) { const val = v.trace[(v.tp + k) % n], y = 15 - Math.max(-14, Math.min(14, val * 3.2)); k ? g.lineTo(k * 180 / n, y) : g.moveTo(0, y); }
+  for (let k = 0; k < n; k++) { const val = v.trace[(v.tp + k) % n], y = 15 - Math.max(-14, Math.min(14, val * 2.3)); k ? g.lineTo(k * 180 / n, y) : g.moveTo(0, y); }
   g.stroke();
 }
 
@@ -98,10 +98,10 @@ PARAMS.forEach(([k, label, mn, mx, st, unit]) => {
   pan.appendChild(row);
 });
 const hint = { irr: ['像节拍器', '很随意'], pause: ['一直晃', '常常歇'], beat: ['不管拍子', '大致落拍'], body: ['只动头', '身体带头'] };
-function fmt(k, x) { const P = PARAMS.find(p => p[0] === k); if (P[5] === '°') return x.toFixed(1) + '°'; if (P[5] === '秒') return x.toFixed(1) + ' 秒'; const h = hint[k]; return `${Math.round(x * 100)}%  ${x < 0.15 ? h[0] : x > 0.7 ? h[1] : ''}`; }
+function fmt(k, x) { const P = PARAMS.find(p => p[0] === k); if (P[5] === '°') return x.toFixed(1) + '°'; if (P[5] === '秒') return x.toFixed(2) + ' 秒'; const h = hint[k]; return `${Math.round(x * 100)}%  ${x < 0.15 ? h[0] : x > 0.7 ? h[1] : ''}`; }
 function fill() {
   const v = V[sel], p = v.sw.p; $('selname').textContent = `${v.i + 1} · ${v.name}`;
-  pan.querySelectorAll('input[data-k]').forEach(inp => { const k = inp.dataset.k; inp.value = p[k]; inp.disabled = p.kind === 'sines' && !['tilt', 'yaw', 'period'].includes(k); pan.querySelector(`[data-v="${k}"]`).textContent = fmt(k, p[k]); inp.parentElement.classList.toggle('off', inp.disabled); });
+  pan.querySelectorAll('input[data-k]').forEach(inp => { const k = inp.dataset.k; inp.value = p[k]; inp.disabled = p.kind === 'sines' && ['pause', 'beat'].includes(k); pan.querySelector(`[data-v="${k}"]`).textContent = fmt(k, p[k]); inp.parentElement.classList.toggle('off', inp.disabled); });
   $('step10').checked = !!p.step10;
   $('sinesnote').style.display = p.kind === 'sines' ? '' : 'none';
 }

@@ -6,13 +6,13 @@ export const PARAMS = [
   // key, 中文, min, max, step, 单位
   ['tilt', '左右歪头幅度', 0, 6, 0.1, '°'],
   ['yaw', '跟着转头幅度', 0, 5, 0.1, '°'],
-  ['period', '晃一个来回多久', 1.2, 10, 0.1, '秒'],
+  ['period', '晃一个来回多久', 0.2, 2, 0.05, '秒'],
   ['irr', '不精确程度', 0, 1, 0.05, ''],
   ['pause', '时不时停下来', 0, 1, 0.05, ''],
   ['beat', '跟拍程度', 0, 1, 0.05, ''],
   ['body', '身体一起晃', 0, 1, 0.05, '']
 ];
-export const DEFAULTS = { kind: 'swing', tilt: 1.6, yaw: 1.1, period: 3.7, irr: 0.5, pause: 0.2, beat: 0, body: 0, step10: false };
+export const DEFAULTS = { kind: 'swing', tilt: 4.8, yaw: 1.6, period: 1.2, irr: 0.5, pause: 0.2, beat: 0, body: 0, step10: false };
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const D = Math.PI / 180;
@@ -40,17 +40,20 @@ export class Sway {
       end += R() * 0.09 * (0.3 + irr);
       d = d + (end - songT - d) * p.beat;
     }
-    this.dur = Math.max(0.35, d);
+    this.dur = Math.max(0.08, d);
     this.skew = 1 + R() * 0.35 * irr;     // 有的一下先快后慢，有的先慢后快
   }
-  update(dt, active, songT, beatLen) {
+  // fade：开始/停下来时淡入淡出的快慢（每秒），回头看人时用快一点的
+  update(dt, active, songT, beatLen, fade = 0.9) {
     const p = this.p; this.clock += dt;
-    this.on += ((active ? 1 : 0) - this.on) * Math.min(1, dt * 0.9);
+    this.on += ((active ? 1 : 0) - this.on) * Math.min(1, dt * fade);
     let roll, yawT;
     if (p.kind === 'sines') {   // 线上现在这版：两条正弦叠在一起
-      const w = 1.7 * 3.7 / p.period, t = this.clock;
-      roll = (Math.sin(t * w) * 0.7 + Math.sin(t * w * 0.53 + 1.3) * 0.3) * p.tilt * D;
-      yawT = Math.sin(t * w * 0.47 + 0.5) * p.yaw * D; this.yawV = yawT;
+      // 不精确程度 > 0 时：时间轴轻轻地快慢变化、幅度一阵大一阵小，就不像节拍器了
+      const w = 1.7 * 3.7 / p.period, c = this.clock, t = c + p.irr * 0.22 * p.period * Math.sin(c * 0.6 + this.ph[0]);
+      const amp = 1 + p.irr * 0.35 * Math.sin(c * 0.41 + this.ph[1]) * Math.sin(c * 0.23 + this.ph[2]);
+      roll = (Math.sin(t * w) * 0.7 + Math.sin(t * w * 0.53 + 1.3) * 0.3) * p.tilt * D * amp;
+      yawT = Math.sin(t * w * 0.47 + 0.5) * p.yaw * D * amp; this.yawV = yawT;
     } else {
       this.u += dt / this.dur; if (this.u >= 1) { this.cur = this.to; this.next(songT, beatLen); }
       const u = Math.pow(Math.min(1, this.u), this.skew), e = 0.5 - 0.5 * Math.cos(Math.PI * u);
