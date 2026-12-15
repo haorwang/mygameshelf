@@ -81,6 +81,7 @@ export function createPlaylist(AC, { onChange } = {}) {
     next(manual = true) { load(idx + 1, 0, manual ? XFADE : 0); },
     prev() { load(cur && cur.el.currentTime > 4 ? idx : idx - 1, 0, XFADE); },
     jump(i) { load(i, 0, XFADE); },
+    playTrack(i) { if (AC.state === 'suspended') AC.resume(); const was = wantPlay && cur; wantPlay = true; load(i, 0, was ? XFADE : 0); },
     // 0..1：低频（底鼓/贝斯）比平时冲多少
     beat() {
       if (!wantPlay) return 0;

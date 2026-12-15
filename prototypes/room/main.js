@@ -114,8 +114,10 @@ function clickId(id) {
   else if (id.startsWith('poster:')) { const i = GAMES.findIndex(g => g.id === id.slice(7)); openShelf(); setTimeout(() => chooseCart(i), 900); }
   else if (id === 'cat') { const snd = R.catObj.poke(); catSound(snd); }
   else if (id === 'car') { if (!R.toys.car.driving) startDrive(); else stopDrive(); }
-  else if (id === 'amp') { if (!music()) return; const on = MUSIC.toggle(); toast(on ? `♪ ${MUSIC.track.title} · 点音箱顶上的旋钮切歌` : '音乐暂停了'); }
-  else if (id === 'amp:next') { if (!music()) return; knobT = 0.5; if (!MUSIC.playing) MUSIC.play(); else MUSIC.next(); toast(`♪ ${MUSIC.index + 1} / ${MUSIC.tracks.length} · ${MUSIC.track.title}`); }
+  // 没在放：点音箱或卡带机都开始放；正在放：点音箱关掉，点卡带机下一首
+  else if (id === 'amp') { if (!music()) return; if (MUSIC.playing) { MUSIC.pause(); toast('音乐关了 · 再点音箱或卡带机重新放'); } else { MUSIC.play(); toast(`♪ ${MUSIC.track.title} · 点卡带机换下一首`); } }
+  else if (id === 'deck') { if (!music()) return; if (MUSIC.playing) { MUSIC.next(true); toast(`⏭ ${MUSIC.track.title} · ${MUSIC.track.style}`); } else { MUSIC.play(); toast(`♪ ${MUSIC.track.title} · 再点卡带机换下一首`); } }
+  else if (id.startsWith('tape:')) { if (!music()) return; const i = +id.slice(5); if (i === MUSIC.index && MUSIC.playing) { toast(`♪ 正在放 · ${MUSIC.track.title}`); return; } MUSIC.playTrack(i); toast(`♪ ${MUSIC.track.title} · ${MUSIC.track.style}`); }
   else if (id.startsWith('prop:')) { audio(); R.floor.poke(+id.slice(5)); }
   else if (id === 'pizza') { audio(); const m = R.floor.clickPizza(); if (m) toast(m); }
   else if (id && id.startsWith('inst:')) { const k = id.slice(5); R.toys.hit(k); playInst(k); }
@@ -144,16 +146,16 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { KEYS.delete(e.key.toLowerCase()); if (R.toys.car.driving) keyInput(); });
 addEventListener('blur', () => { KEYS.clear(); if (R.toys.car.driving) keyInput(); });
 const setLabel = (id, label) => R.clickables.forEach(o => { if (o.userData.hit && o.userData.hit.id === id) o.userData.hit.label = label; });
-const setAmpLabel = (on) => setLabel('amp', on ? '音箱 · 再点一下暂停' : '音箱 · 点一下放歌');
-let MUSIC = null, knobT = 0;
+const setAmpLabel = (on) => { setLabel('amp', on ? '音箱 · 点一下关掉音乐' : '音箱 · 点一下放歌'); setLabel('deck', on ? '卡带机 · 点一下换下一首' : '卡带机 · 点一下放歌'); };
+let MUSIC = null;
 // 歌单 + 左下角的小播放条
 function music() {
   audio(); if (!AC) return null;
   if (!MUSIC) {
     MUSIC = createPlaylist(AC, { onChange: npSync });
     $('npp').onclick = () => MUSIC.toggle();
-    $('npn').onclick = () => { knobT = 0.5; if (!MUSIC.playing) MUSIC.play(); else MUSIC.next(); };
-    $('npb').onclick = () => { knobT = 0.5; MUSIC.prev(); };
+    $('npn').onclick = () => { if (!MUSIC.playing) MUSIC.play(); else MUSIC.next(); };
+    $('npb').onclick = () => MUSIC.prev();
     $('npv').value = MUSIC.volume; $('npv').oninput = (e) => { MUSIC.volume = +e.target.value; };
     setInterval(() => { const d = MUSIC.duration(); $('npbar').style.width = d ? (MUSIC.time() / d * 100).toFixed(1) + '%' : '0'; }, 500);
   }
@@ -164,11 +166,12 @@ function npSync(M) {
   $('npt').textContent = M.track.title; $('nps').textContent = `${M.index + 1} / ${M.tracks.length} · ${M.track.style}`;
   $('npp').textContent = M.playing ? '⏸' : '▶';
   setAmpLabel(M.playing);
+  if (M.playing || R.tapes.inDeck >= 0) R.tapes.show(M.index);
 }
 function startDrive() {
   setLabel('car', '遥控车 · 再点一下停车');
   if (state !== 'room') back();
-  audio(); vroom(); R.toys.car.start(); document.body.classList.add('driving');
+  audio(); powerOn(); R.toys.car.start(); document.body.classList.add('driving');
   $('hint').textContent = matchMedia('(pointer:coarse)').matches ? '左下角摇杆开车 · 点「停车」回到房间' : 'WASD / 方向键开车 · 空格漂移 · C 车后视角 · Esc 停车';
   engine(true);
   if (matchMedia('(pointer:coarse)').matches && !chase) toggleChase();   // 手机屏小，直接跟车
@@ -193,14 +196,18 @@ function joyMove(e) {
   jk.style.transform = `translate(${dx * R2 * 0.6}px,${dy * R2 * 0.6}px)`;
   const I = R.toys.car.input; I.steer = Math.abs(dx) < 0.15 ? 0 : -dx; I.thr = Math.abs(dy) < 0.2 ? 0 : -dy; I.hb = false;
 }
-// 发动机声：锯齿波过低通，音高跟车速走
+// 发动机声（用户 12-15）：只有给油的时候才响，松开油门就安静；音高跟车速走，像玩具车的小电机
 let ENG = null;
 function engine(on) {
   if (!AC) return;
   if (!ENG) { const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0; o.connect(f).connect(g).connect(AC.destination); o.start(); ENG = { o, g }; }
-  ENG.g.gain.setTargetAtTime(on ? 0.022 : 0, AC.currentTime, 0.15);
+  if (!on) ENG.g.gain.setTargetAtTime(0, AC.currentTime, 0.08);
 }
-function engineTick() { if (!ENG || !R.toys.car.driving) return; const v = Math.abs(R.toys.car.speed), I = R.toys.car.input; ENG.o.frequency.setTargetAtTime(55 + v * 55 + Math.abs(I.thr) * 18, AC.currentTime, 0.08); }
+function engineTick() {
+  if (!ENG || !R.toys.car.driving) return; const v = Math.abs(R.toys.car.speed), th = Math.min(1, Math.abs(R.toys.car.input.thr));
+  ENG.o.frequency.setTargetAtTime(70 + v * 60 + th * 25, AC.currentTime, 0.08);
+  ENG.g.gain.setTargetAtTime(th > 0.05 ? 0.012 + 0.012 * th : 0, AC.currentTime, th > 0.05 ? 0.05 : 0.09);
+}
 
 let returnView = 'bed';
 function openShelf() {
@@ -309,7 +316,7 @@ function placeAd() {
 }
 
 // ---------------- 声音（WebAudio 小音效）
-let AC = null; function audio() { try { AC = AC || new AudioContext(); } catch (e) {} }
+let AC = null; function audio() { try { AC = AC || new AudioContext(); } catch (e) {} if (typeof loadCat === 'function') loadCat(); }
 function beep(f, d, type = 'square', v = 0.05) { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + d); }
 function click8() { beep(180, 0.06, 'square', 0.08); setTimeout(() => beep(880, 0.08), 80); setTimeout(() => beep(1320, 0.2), 160); }
 // 小猫的声音：锯齿波当声带，两个带通滤波器当嘴巴（「咪—啊—呜」嘴型从合到开再到合），加一点颤音，听起来像真的「喵」
@@ -329,8 +336,30 @@ function catVoice(at, dur, f0, f1, f2, open, v) {
   return g;
 }
 function meow() { catSound('meow'); }
+// 真猫录音（用户 12-15：不要合成器做的）。来源 Wikimedia Commons，全是 CC0 / 公有领域，可商用、不用署名：
+//   meow1 = 2015-11-24.νιαούρισμα.Νιάου.noise reduced.flac（CC0）
+//   meow2、mrrp = Meow of a pleading cat.oga（公有领域，Heismark）
+//   meow3 = NoTrip.ogg（公有领域）
+//   angry = Meow of a Siamese cat - freemaster2.wav（CC0，暹罗猫低沉的不耐烦叫声，第三下戳它时用）
+// 剪成单声道短 mp3、响度对齐。没加载好之前退回到下面的合成声音。
+const CAT_SND = { meow: ['meow1', 'meow2', 'meow3'], mrrp: ['mrrp'], hiss: ['angry'] }, catBuf = {};
+let catLoading = false, catWait = null;   // 第一次点猫时录音还没下完：等它下完再叫（最多等 1.5 秒），不先放合成声
+function loadCat() {
+  if (catLoading || !AC) return; catLoading = true;
+  for (const n of ['meow1', 'meow2', 'meow3', 'mrrp', 'angry']) fetch('cat/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { catBuf[n] = buf; if (catWait && CAT_SND[catWait.k].includes(n) && performance.now() - catWait.t < 1500) { const k = catWait.k; catWait = null; catRec(k); } }).catch(() => {});
+}
+let lastMeow = -1;
+function catRec(k) {
+  const list = CAT_SND[k]; if (!list) return false;
+  let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === lastMeow) i = (i + 1) % list.length; if (k === 'meow') lastMeow = i;
+  const buf = catBuf[list[i]]; if (!buf) return false;
+  const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = buf; src.playbackRate.value = 0.96 + Math.random() * 0.1;
+  g.gain.value = k === 'hiss' ? 0.55 : 0.7; src.connect(g).connect(AC.destination); src.start(); return true;
+}
 function catSound(k) {
-  if (!AC) return; const now = AC.currentTime;
+  if (!AC) return; loadCat(); if (catRec(k)) return;
+  if (CAT_SND[k] && performance.now() < 60000 + (window.__catT0 ??= performance.now())) { catWait = { k, t: performance.now() }; return; }
+  const now = AC.currentTime;
   if (k === 'hiss') {   // 哈气：一段滤过的白噪声
     const n = AC.createBuffer(1, AC.sampleRate * 0.6, AC.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
     const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = n; f.type = 'highpass'; f.frequency.value = 2500; g.gain.value = 0.12; src.connect(f).connect(g).connect(AC.destination); src.start(); return;
@@ -353,20 +382,30 @@ function playInst(k) {
   if (k === 'tamb') for (let i = 0; i < 4; i++) { tone(2350 + (i % 2) * 330, n + i * 0.13, 0.22, 'sine', 0.018); tone(3500 + i * 60, n + i * 0.13 + 0.01, 0.12, 'sine', 0.008); noise(n + i * 0.13, 0.04, 'bandpass', 5000, 0.035); }   // 小铃铛叮叮的，不再沙沙炸耳
   if (k === 'guitar') { const ws = AC.createWaveShaper(), c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 6); } ws.curve = c; const g = AC.createGain(); g.gain.setValueAtTime(0.06, n); g.gain.exponentialRampToValueAtTime(0.0001, n + 1.3); ws.connect(g).connect(AC.destination); for (const f of [82.4, 123.5, 164.8]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(ws); o.start(n); o.stop(n + 1.35); } }
 }
+// 打开遥控车：「嘀—嘀」两声电源提示 + 小电机转一下，车顶指示灯同时亮起
+function powerOn() {
+  if (!AC) return; const n = AC.currentTime;
+  tone(1320, n, 0.07, 'sine', 0.05); tone(1760, n + 0.1, 0.1, 'sine', 0.05);
+  const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 900;
+  o.frequency.setValueAtTime(60, n + 0.2); o.frequency.exponentialRampToValueAtTime(180, n + 0.45); o.frequency.exponentialRampToValueAtTime(90, n + 0.65);
+  g.gain.setValueAtTime(0.0001, n + 0.2); g.gain.linearRampToValueAtTime(0.03, n + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.7);
+  o.connect(f).connect(g).connect(AC.destination); o.start(n + 0.2); o.stop(n + 0.72);
+}
 function vroom() { if (!AC) return; const n = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.setValueAtTime(110, n); o.frequency.exponentialRampToValueAtTime(420, n + 0.5); g.gain.setValueAtTime(0.03, n); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.6); o.connect(g).connect(AC.destination); o.start(); o.stop(n + 0.62); }
 function bonk() { if (!AC) return; const n = AC.currentTime; tone(220, n, 0.12, 'triangle', 0.08); tone(150, n + 0.05, 0.15, 'triangle', 0.06); }
 // 地上的东西被撞到时的声音
+const lastSnd = {}; function quiet(k, gap) { const t = performance.now() / 1000; if (t - (lastSnd[k] || -9) < gap) return true; lastSnd[k] = t; return false; }
 R.floor.onEvent = (k, s) => {
   if (k.startsWith('inst:')) { const i = k.slice(5); R.toys.hit(i); playInst(i); return; }
   if (k === 'boy') { boy.wave = 1.6; return; }
   if (!AC) return; const n = AC.currentTime, v = 0.4 + 0.6 * s;
-  if (k === 'clink') { tone(1760, n, 0.08, 'triangle', 0.05 * v); tone(2637, n + 0.02, 0.12, 'sine', 0.03 * v); }
+  if (k === 'clink') { if (quiet('clink', 0.25)) return; tone(520, n, 0.06, 'triangle', 0.035 * v); noise(n, 0.03, 'bandpass', 1200, 0.05 * v); }   // 罐子：闷闷地「咚」一下，不再叮铃（用户嫌吵）
   else if (k === 'tick') tone(2400, n, 0.03, 'square', 0.015 * v);
   else if (k === 'boing') { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(190, n); o.frequency.exponentialRampToValueAtTime(95, n + 0.18); g.gain.setValueAtTime(0.18 * v, n); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.22); o.connect(g).connect(AC.destination); o.start(n); o.stop(n + 0.24); }
   else if (k === 'rattle') for (let i = 0; i < 3; i++) tone(1900 + i * 300, n + i * 0.045, 0.03, 'square', 0.012 * v);
   else if (k === 'thud') { tone(120, n, 0.09, 'triangle', 0.12 * v); noise(n, 0.06, 'lowpass', 500, 0.25 * v); }
   else if (k === 'clack') { tone(900, n, 0.04, 'square', 0.025 * v); tone(500, n + 0.03, 0.05, 'triangle', 0.05 * v); }
-  else if (k === 'crinkle') for (let i = 0; i < 3; i++) noise(n + i * 0.04, 0.05, 'highpass', 3500, 0.12 * v);
+  else if (k === 'crinkle') { if (quiet('crinkle', 0.5)) return; noise(n, 0.06, 'bandpass', 1800, 0.05 * v); }   // 薯片袋：轻轻一声，半秒内不重复（用户嫌吵）
   else if (k === 'paper') noise(n, 0.12, 'bandpass', 2600, 0.12 * v);
   else if (k === 'soft') noise(n, 0.08, 'lowpass', 700, 0.12 * v);
   else if (k === 'cardboard') { noise(n, 0.1, 'bandpass', 900, 0.3 * v); tone(140, n, 0.08, 'triangle', 0.05 * v); }
@@ -438,7 +477,8 @@ const notes = [];
 let noteT = 0, nodK = 0;
 function musicFx(t, dt) {
   const on = MUSIC && MUSIC.playing, b = on ? MUSIC.beat() : 0;
-  R.amp.cone.scale.set(1 + b * 0.08, 1 + b * 0.08, 1 + b * 1.5); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
+  R.amp.cone.scale.set(1, 1, 1 + b * 0.8); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
+  R.tapes.update(t, dt, on, b);
   nodK += ((on ? 1 : 0) - nodK) * Math.min(1, dt * 3);
   // 听歌时慢慢地、松松地左右晃（大约 3~4 秒一个来回，不卡拍子）。晃动放在头里单独的一层上，直接设角度：
   // 男孩自己的动画是 10fps 一步，如果往他的角度上「累加」，两步之间会越加越多再弹回去，看起来就是一秒抖好几下

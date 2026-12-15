@@ -6,6 +6,8 @@ import { PAL, FB, toon, glow, box, rbox, canvasTex, spherify, taper } from './ki
 import { Cat } from './cat.js';
 import { buildToys, OBSTACLES } from './toys.js';
 import { buildFloor } from './floor.js';
+import { buildTapes } from './tapes.js';
+import { TRACKS } from './playlist.js';
 
 export const ROOM = { W: 7.2, D: 5.6, H: 4.0 };
 const X0 = -ROOM.W / 2, X1 = ROOM.W / 2, Z0 = -ROOM.D / 2, Z1 = ROOM.D / 2, H = ROOM.H, T = 0.3;
@@ -394,18 +396,47 @@ export function buildRoom(scene, camHint) {
   add(hang);
 
   // ---------------- 右墙：音箱 + 电吉他、海报、软木板 + 小冰箱、滑板架、挂钟、挂钩
+  // 经典吉他音箱：黑色皮纹外壳 + 白色滚边 + 整面编织布网罩，顶上皮提手，前面没有旋钮、看不到喇叭（原创草书标牌）
   const amp = new FB().at(X1 - 0.3, 0, -1.25, -Math.PI / 2);
-  amp.rb(0.8, 0.65, 0.45, 0.04, PAL.black, 0, 0, 0); amp.b(0.66, 0.45, 0.02, '#4a4855', 0, 0.06, 0.23, false); amp.b(0.66, 0.06, 0.02, PAL.chrome, 0, 0.55, 0.23, false);
-  for (let i = 0; i < 4; i++) amp.cyl(0.025, 0.02, PAL.chrome, -0.24 + i * 0.1, 0.58, 0.24, 8).rotation.x = Math.PI / 2;
-  // 喇叭：放歌的时候跟着底鼓一鼓一鼓；右上角一颗小灯
-  const cone = new THREE.Group(); cone.position.set(0, 0.28, 0.24); amp.g.add(cone);
-  const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.02, 20), toon('#34323d')); c1.rotation.x = Math.PI / 2; cone.add(c1);
-  const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.03, 14), toon('#55525f')); c2.rotation.x = Math.PI / 2; c2.position.z = 0.01; cone.add(c2);
-  const ledM = toon('#3a5a40', { unique: true }); ledM.emissive = new THREE.Color('#7dff8a'); ledM.emissiveIntensity = 0;
-  const led = new THREE.Mesh(box(0.035, 0.035, 0.02), ledM); led.position.set(0.3, 0.58, 0.235); amp.g.add(led);
+  const tolex = toon('#ffffff', { map: canvasTex(16, 16, g => {
+    g.fillStyle = '#26242b'; g.fillRect(0, 0, 16, 16); let s = 11;
+    for (let i = 0; i < 26; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; const x = s % 16; s = (s * 1103515245 + 12345) & 0x7fffffff; g.fillStyle = i % 3 ? '#2e2c34' : '#1c1a20'; g.fillRect(x, s % 16, 1, 1); }
+  }, true), unique: true });
+  amp.rb(0.8, 0.66, 0.45, 0.035, tolex, 0, 0.02, 0);
+  // 网罩：深色编织布，夹着一点浅色经纬线（喇叭藏在后面）
+  const cloth = canvasTex(32, 32, g => {
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { g.fillStyle = (x + y) % 2 ? '#38323a' : '#302b32'; g.fillRect(x, y, 1, 1); }
+    g.fillStyle = '#4a4249'; for (let y = 0; y < 32; y += 4) g.fillRect(0, y, 32, 1);
+    let s = 5; g.fillStyle = '#6a5e58'; for (let i = 0; i < 14; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; const x = s % 32; s = (s * 1103515245 + 12345) & 0x7fffffff; g.fillRect(x, s % 32, 1, 1); }
+  }, true);
+  const GW = 0.68, GH = 0.48, GY = 0.07, FZ = 0.225;
+  const cone = new THREE.Group(); cone.position.set(0, GY + GH / 2, FZ); amp.g.add(cone);
+  cloth.repeat.set(2.4, 2.4); const grill = new THREE.Mesh(box(GW, GH, 0.012), toon('#ffffff', { map: cloth, unique: true })); grill.receiveShadow = true; cone.add(grill);
+  // 白色滚边框
+  const pipe = PAL.white;
+  amp.b(GW + 0.02, 0.012, 0.016, pipe, 0, GY + GH, FZ, false); amp.b(GW + 0.02, 0.012, 0.016, pipe, 0, GY - 0.012, FZ, false);
+  for (const sx of [-1, 1]) amp.b(0.012, GH + 0.012, 0.016, pipe, sx * (GW / 2 + 0.004), GY - 0.006, FZ, false);
+  // 上沿一条黑皮面板 + 一颗小指示灯（不是一排旋钮）
+  amp.b(GW, 0.075, 0.01, '#1f1d23', 0, GY + GH + 0.022, FZ - 0.002, false);
+  // 原创草书标牌（奶白色，斜体手写）
+  const logo = canvasTex(72, 20, g => {
+    g.font = 'italic bold 17px "Brush Script MT", "Segoe Script", cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#8a7c63'; g.fillText('Haowan', 37, 11.5); g.fillStyle = '#f3ead2'; g.fillText('Haowan', 36, 10.5);
+    g.fillRect(14, 17, 46, 1);
+  });
+  const lg = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.083), new THREE.MeshBasicMaterial({ map: logo, transparent: true, alphaTest: 0.3 }));
+  lg.position.set(-0.13, GY + GH - 0.07, FZ + 0.018); amp.g.add(lg);
+  // 四个角的金属包角 + 顶上皮提手 + 小脚
+  for (const sx of [-1, 1]) for (const sy of [0, 1]) amp.rb(0.06, 0.06, 0.06, 0.012, '#8f8b97', sx * 0.375, sy ? 0.63 : 0.015, 0.2, false);
+  amp.rb(0.3, 0.025, 0.07, 0.012, '#18171c', 0, 0.705, 0.02);
+  for (const sx of [-1, 1]) amp.rb(0.05, 0.03, 0.08, 0.01, '#a7a3ae', sx * 0.16, 0.68, 0.02, false);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) amp.cyl(0.03, 0.02, '#18171c', sx * 0.32, 0, sz * 0.16, 8);
+  const ledM = toon('#5a2a2a', { unique: true }); ledM.emissive = new THREE.Color('#ff4a3a'); ledM.emissiveIntensity = 0;
+  const led = amp.ball(0.016, ledM, 0.29, GY + GH + 0.042, FZ + 0.006, 1); led.castShadow = false;
   R.amp = { g: amp.g, cone, led: ledM };
   click(amp, 'amp', '音箱 · 点一下放歌');
   add(amp);
+  R.tapes = buildTapes(scene, R, { ampPos: amp.g.position, ry: -Math.PI / 2, wallX: X1, tracks: TRACKS });
   const gt = new FB().at(X1 - 0.25, 0, -0.45, -Math.PI / 2);
   const gbody = gt.rb(0.6, 0.72, 0.1, 0.05, '#e04e5b', 0, 0.05, 0); gbody.rotation.z = 0.18;
   gt.b(0.36, 0.2, 0.012, PAL.white, -0.02, 0.3, 0.056, false).rotation.z = 0.18;

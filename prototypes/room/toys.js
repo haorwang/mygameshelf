@@ -37,6 +37,12 @@ export function buildToys(scene, R, click) {
   const bug = buildBuggy('#e04e5b');
   const car = new FB().at(-0.85, 0, 1.05, 0); car.g.add(bug.root); bug.root.scale.setScalar(S);
   bug.root.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  // 车顶的电源指示灯（用户 12-15）：遥控车打开了就亮绿灯，可以开；关了是暗的。刚打开时闪两下
+  const ledOff = new THREE.Color('#33463b'), ledOn = new THREE.Color('#5dff8a');
+  const ledMat = new THREE.MeshBasicMaterial({ color: ledOff });
+  { const base = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.1, 10), toon('#2a2933')); base.position.set(0.42, 1.17, -0.5); bug.body.add(base);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), ledMat); led.position.set(0.42, 1.21, -0.5); led.scale.y = 1.2; bug.body.add(led); }
+  let ledT = 0;
   click(car, 'car', '遥控车 · 点一下自己开');
   add(car);
   // 遥控器丢在床边地上（它也是能被车撞走的物件）
@@ -45,7 +51,7 @@ export function buildToys(scene, R, click) {
 
   // 街机手感：油门 / 倒车 / 转向 / 手刹漂移，撞家具会弹开、跳一下
   const F = R.floor;
-  const C = { x: -0.85, z: 1.05, h: 0.6, vx: 0, vz: 0, Y: 0, vy: 0, air: false, vyG: 0, dY: 0, pitch: 0, steer: 0, spin: 0, fwd: 0, yawR: 0, acc: 0 };
+  const C = { x: -0.85, z: 1.05, h: 0.6, vx: 0, vz: 0, Y: 0, vy: 0, air: false, vyG: 0, dY: 0, pitch: 0, steer: 0, spin: 0, fwd: 0, yawR: 0, acc: 0, roll: 0, rollV: 0 };
   const R0 = 0.17, CAR_H = 0.2, NOSE = 0.17;
   car.g.rotation.order = 'YXZ';
   const blockedBy = (x, z) => {
@@ -63,7 +69,7 @@ export function buildToys(scene, R, click) {
   R.toys.car = {
     driving: false, input: IN, blocked, _C: C,
     get pos() { return new THREE.Vector3(C.x, C.Y, C.z); }, get heading() { return C.h; }, get speed() { return C.fwd; },
-    start() { this.driving = true; auto = 0; }, stop() { this.driving = false; IN.thr = IN.steer = 0; IN.hb = false; },
+    start() { this.driving = true; auto = 0; ledT = 0; }, stop() { this.driving = false; IN.thr = IN.steer = 0; IN.hb = false; },
     go() { auto = 6; },   // 没人开的时候自己乱开一会儿
     update(t, dt, bonk) {
       dt = Math.min(dt, 1 / 30);
@@ -125,12 +131,17 @@ export function buildToys(scene, R, click) {
       } else C.pitch += (-0.25 - C.pitch) * Math.min(1, dt * 1.2);
       C.dY += (C.Y - C.dY) * (C.air || C.Y < C.dY ? 1 : Math.min(1, dt * 25));    // 上地毯那种小台阶平滑一点
       car.g.position.set(C.x, C.dY + WR, C.z); car.g.rotation.set(-C.pitch, C.h, 0);
-      bug.body.rotation.z = Math.max(-0.12, Math.min(0.12, -C.yawR * C.fwd * 0.03)) + (C.air ? 0.1 : 0);
+      // 侧倾（用户 12-15：要符合物理）：转弯时离心力把车身往弯道外侧压。横向加速度 = 车速 × 转向角速度，
+      // 用一个带一点回弹的弹簧跟上去，松开方向会晃一下回正。左转（yaw>0）车身往右倒 = rotation.z 为正。
+      { const rollT = Math.max(-0.2, Math.min(0.2, C.yawR * C.fwd * 0.08)) * (C.air ? 0 : 1);
+        C.rollV += ((rollT - C.roll) * 90 - C.rollV * 9) * dt; C.roll += C.rollV * dt; }
+      bug.body.rotation.z = C.roll + (C.air ? 0.1 : 0);
       bug.body.rotation.x = Math.max(-0.08, Math.min(0.08, -C.acc * 0.012));
       for (const w of bug.wheels) { w.spin.rotation.x += C.fwd * dt / WR; if (w.front) w.g.rotation.y = C.steer; }
       bug.tail.emissiveIntensity = (thr < 0 && C.fwd > 0.05) || hb ? 1.2 : 0;
       bug.reverse.emissiveIntensity = C.fwd < -0.05 ? 0.9 : 0;
       for (const gl of bug.glows) { gl.mat.emissive.copy(gl.color); gl.mat.emissiveIntensity = this.driving ? gl.strength * 0.7 : 0; }
+      ledT += dt; ledMat.color.copy(this.driving && (ledT > 0.7 || Math.floor(ledT * 6) % 2 === 0) ? ledOn : ledOff);
     }
   };
 

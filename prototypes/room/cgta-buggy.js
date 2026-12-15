@@ -347,7 +347,8 @@ function buggyBody(color, s) {
   add(bx(W - 0.9, 0.05, 0.35, toon("wallWhite"), 0, fy + 0.34, L / 2 - 0.62));
   add(bx(0.36, 0.03, 0.12, toon("trimDark"), 0, fy + 0.37, L / 2 - 0.62, false));
   for (const sx of [-1, 1]) {
-    add(mesh(taperedBox(0.42, 0.9, 0.42, 0.55, 0.08, 0.05), paint, sx * (s.wheelX + 0.02), 0.2, s.wheelFrontZ + 0.05));
+    // 卧室首页改动（用户 12-15）：前轮上那块红色挡泥板缩小后像多出来的一块板子，去掉
+    // add(mesh(taperedBox(0.42, 0.9, 0.42, 0.55, 0.08, 0.05), paint, sx * (s.wheelX + 0.02), 0.2, s.wheelFrontZ + 0.05));
   }
   const cy = 1.05;
   const cz0 = 0.5, cz1 = -0.75;
