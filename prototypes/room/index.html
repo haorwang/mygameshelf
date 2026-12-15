@@ -19,6 +19,14 @@ body{font:400 14px/1.5 "Noto Sans SC",system-ui,sans-serif;color:#fff;user-selec
 #fishw input{width:110px;accent-color:#ffd23f}
 #hint{left:50%;bottom:22px;transform:translateX(-50%);padding:8px 16px;border-radius:99px;background:rgba(17,14,26,.8);font-weight:700;font-size:14px;white-space:nowrap}
 #hint:empty{display:none}
+#drivebar{display:none;left:50%;top:14px;transform:translateX(-50%);gap:6px;align-items:center;padding:6px 6px 6px 14px;border-radius:99px;background:rgba(17,14,26,.85);font-weight:800;font-size:14px}
+#drivebar button{border:0;border-radius:99px;padding:7px 14px;font:inherit;font-size:13px;background:#3a3550;color:#fff;cursor:pointer}
+#drivebar button.on,#drivebar #drivex{background:#ffd23f;color:#1d1a26}
+body.driving #drivebar{display:flex}
+body.driving #views{display:none}
+#joy{display:none;left:22px;bottom:84px;width:132px;height:132px;border-radius:50%;background:rgba(17,14,26,.45);border:3px solid rgba(255,255,255,.5);touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#ffd23f;box-shadow:0 3px 0 #c99a10}
+@media (pointer:coarse){body.driving #joy{display:block}}
 #tag{position:fixed;z-index:6;pointer-events:none;transform:translate(14px,14px);padding:5px 10px;border-radius:8px;background:#ffd23f;color:#1d1a2f;font:700 13px "Noto Sans SC";box-shadow:3px 3px 0 #1d1a2f;opacity:0;transition:opacity .12s;white-space:nowrap}
 #back{all:unset;display:none;position:fixed;z-index:5;cursor:pointer;left:18px;bottom:20px;padding:8px 14px;border-radius:10px;background:rgba(17,14,26,.85);font-weight:700}
 #card{right:24px;bottom:24px;width:min(300px,80vw);padding:16px;border-radius:14px;background:#fff;color:#1d1a2f;box-shadow:5px 5px 0 #1d1a2f;border:3px solid #1d1a2f;transform:translateY(20px);opacity:0;pointer-events:none;transition:.3s}
@@ -57,6 +65,8 @@ body{font:400 14px/1.5 "Noto Sans SC",system-ui,sans-serif;color:#fff;user-selec
 <div class="ui" id="card"></div>
 <div id="ad"><div class="sheet s1"></div><div class="sheet s2"></div><div class="paper"><i class="pin l"></i><i class="pin r"></i><i class="clip"></i><div class="slot"><small>AD</small>广告位<em>Google 广告显示在这里</em></div></div></div>
 <div class="toast" id="toast"></div>
+<div class="ui" id="drivebar"><span>🎮 开遥控车</span><button id="chase">车后视角</button><button id="drivex">停车</button></div>
+<div class="ui" id="joy"><i></i></div>
 <script src="games.js"></script>
 <script src="brand.js"></script>
 <script type="module" src="main.js"></script>

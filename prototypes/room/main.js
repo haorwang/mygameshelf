@@ -110,12 +110,64 @@ cv.addEventListener('click', e => {
   if (id === 'shelf' || id === 'console' || id === 'tv') { if (inserted >= 0 && id !== 'shelf') goTv(); else openShelf(); }
   else if (id.startsWith('poster:')) { const i = GAMES.findIndex(g => g.id === id.slice(7)); openShelf(); setTimeout(() => chooseCart(i), 900); }
   else if (id === 'cat') { const snd = R.catObj.poke(); catSound(snd); }
-  else if (id === 'car') { R.toys.car.go(); vroom(); }
+  else if (id === 'car') { if (!R.toys.car.driving) startDrive(); }
   else if (id && id.startsWith('inst:')) { const k = id.slice(5); R.toys.hit(k); playInst(k); }
   else if (id === 'easel') toast('画架上夹着的那张纸就是广告位');
   else if (id === 'boy') boy.wave = 2;
 });
-addEventListener('keydown', e => { if (e.key === 'Escape') back(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (R.toys.car.driving) stopDrive(); else back(); } });
+
+// ---------------- 开遥控车：键盘 WASD / 方向键，空格手刹漂移，C 切车后视角；手机用左下角摇杆
+const KEYS = new Set(), DK = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', ' '];
+let chase = false, joy = null;
+function keyInput() {
+  if (joy) return;
+  const I = R.toys.car.input, k = c => KEYS.has(c);
+  I.thr = (k('arrowup') || k('w') ? 1 : 0) - (k('arrowdown') || k('s') ? 1 : 0);
+  I.steer = (k('arrowleft') || k('a') ? 1 : 0) - (k('arrowright') || k('d') ? 1 : 0);
+  I.hb = k(' ');
+}
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (!R.toys.car.driving) return;
+  if (DK.includes(k)) { e.preventDefault(); KEYS.add(k); keyInput(); }
+  if (k === 'c') toggleChase();
+});
+addEventListener('keyup', e => { KEYS.delete(e.key.toLowerCase()); if (R.toys.car.driving) keyInput(); });
+addEventListener('blur', () => { KEYS.clear(); if (R.toys.car.driving) keyInput(); });
+function startDrive() {
+  if (state !== 'room') back();
+  audio(); vroom(); R.toys.car.start(); document.body.classList.add('driving');
+  $('hint').textContent = matchMedia('(pointer:coarse)').matches ? '左下角摇杆开车 · 「车后视角」跟着车跑' : 'WASD / 方向键开车 · 空格漂移 · C 车后视角 · Esc 停车';
+  engine(true);
+}
+function stopDrive() {
+  R.toys.car.stop(); KEYS.clear(); document.body.classList.remove('driving'); engine(false);
+  if (chase) { chase = false; goView(view, 0.9); }
+  $('hint').textContent = hintText();
+}
+function toggleChase() { chase = !chase; $('chase').classList.toggle('on', chase); if (!chase) goView(view, 0.9); else tw = null; }
+$('drivex').onclick = stopDrive; $('chase').onclick = toggleChase;
+// 摇杆：按住拖动，往上是油门、往下倒车、左右转向
+const jb = $('joy'), jk = jb.querySelector('i');
+jb.addEventListener('pointerdown', e => { jb.setPointerCapture(e.pointerId); joy = { id: e.pointerId }; joyMove(e); });
+jb.addEventListener('pointermove', e => { if (joy && e.pointerId === joy.id) joyMove(e); });
+const joyEnd = () => { joy = null; jk.style.transform = ''; const I = R.toys.car.input; I.thr = I.steer = 0; };
+jb.addEventListener('pointerup', joyEnd); jb.addEventListener('pointercancel', joyEnd);
+function joyMove(e) {
+  const r = jb.getBoundingClientRect(), R2 = r.width / 2;
+  let dx = (e.clientX - r.left - R2) / R2, dy = (e.clientY - r.top - R2) / R2; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+  jk.style.transform = `translate(${dx * R2 * 0.6}px,${dy * R2 * 0.6}px)`;
+  const I = R.toys.car.input; I.steer = Math.abs(dx) < 0.15 ? 0 : -dx; I.thr = Math.abs(dy) < 0.2 ? 0 : -dy; I.hb = false;
+}
+// 发动机声：锯齿波过低通，音高跟车速走
+let ENG = null;
+function engine(on) {
+  if (!AC) return;
+  if (!ENG) { const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0; o.connect(f).connect(g).connect(AC.destination); o.start(); ENG = { o, g }; }
+  ENG.g.gain.setTargetAtTime(on ? 0.022 : 0, AC.currentTime, 0.15);
+}
+function engineTick() { if (!ENG || !R.toys.car.driving) return; const v = Math.abs(R.toys.car.speed), I = R.toys.car.input; ENG.o.frequency.setTargetAtTime(55 + v * 55 + Math.abs(I.thr) * 18, AC.currentTime, 0.08); }
 
 let returnView = 'bed';
 function openShelf() {
@@ -273,6 +325,13 @@ function frame(now) {
     camPos.lerpVectors(tw.p0, tw.p1, k); camLook.lerpVectors(tw.l0, tw.l1, k); camUp.lerpVectors(tw.u0, tw.u1, k).normalize();
     P.setFisheye(tw.f0 + (tw.f1 - tw.f0) * k); if (tw.t >= tw.dur) tw = null;
   }
+  if (chase && R.toys.car.driving) {   // 车后视角：低机位跟在车屁股后面
+    const c = R.toys.car, p = c.pos, fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+    camPos.lerp(new THREE.Vector3(THREE.MathUtils.clamp(p.x - fx * 0.75, -3.45, 3.45), 0.34, THREE.MathUtils.clamp(p.z - fz * 0.75, -2.65, 2.65)), Math.min(1, dt * 5));
+    camLook.lerp(new THREE.Vector3(p.x + fx * 0.6, 0.12, p.z + fz * 0.6), Math.min(1, dt * 7)); camUp.set(0, 1, 0);
+    P.setFisheye(P.fo + (THREE.MathUtils.degToRad(68) - P.fo) * Math.min(1, dt * 3));
+  }
+  engineTick();
   // 手持感：镜头轻微漂
   cam.position.copy(camPos).add(new THREE.Vector3(Math.sin(t * 0.5) * 0.03, Math.sin(t * 0.7) * 0.02, 0));
   cam.up.copy(camUp); cam.lookAt(camLook); cam.updateMatrixWorld();
@@ -295,4 +354,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__room = { goView, setTime, openShelf, chooseCart, P, state: () => state };
+window.__room = { goView, setTime, openShelf, chooseCart, P, R, startDrive, stopDrive, toggleChase, state: () => state };

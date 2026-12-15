@@ -1,6 +1,7 @@
 // 地上的玩具：一辆遥控小汽车（点它就在地上乱开、撞到家具会弹开）和散落的乐器（电子琴、小军鼓、尤克里里、铃鼓），点了都会响。
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
 import { FB, toon, rbox, canvasTex, PAL } from './kit.js';
+import { buildBuggy, BUGGY } from './cgta-buggy.js';
 
 // 地上不能开过去的东西（世界坐标的 x/z 范围），跟 room.js 的布局对应
 export const OBSTACLES = [
@@ -30,63 +31,68 @@ export function buildToys(scene, R, click) {
   const add = (f) => { scene.add(f.g); return f; };
   R.toys = {};
 
-  // ---------------- 遥控小汽车：红色小跑车，白条纹，黑轮子，天线
-  const car = new FB().at(-0.85, 0, 1.05, 0.6);
-  const body = new THREE.Group(); car.g.add(body);
-  const cb = (w, h, d, r, c, x, y, z) => { const m = new THREE.Mesh(rbox(w, h, d, r, 2), toon(c)); m.position.set(x, y, z); m.castShadow = true; body.add(m); return m; };
-  cb(0.42, 0.1, 0.24, 0.035, '#e04e5b', 0, 0.1, 0);
-  cb(0.2, 0.08, 0.2, 0.03, '#e04e5b', -0.03, 0.18, 0);
-  cb(0.12, 0.06, 0.205, 0.02, '#9fdcf0', 0.04, 0.18, 0);                     // 挡风玻璃
-  cb(0.43, 0.025, 0.06, 0.01, '#fbf6ea', 0, 0.155, 0);                       // 白条纹
-  cb(0.06, 0.03, 0.26, 0.01, '#2a2933', -0.22, 0.17, 0);                     // 尾翼
-  for (const z of [-0.1, 0.1]) cb(0.03, 0.04, 0.02, 0.008, '#2a2933', -0.2, 0.135, z);
-  for (const z of [-0.07, 0.07]) cb(0.02, 0.03, 0.04, 0.008, '#ffd23f', 0.215, 0.1, z);   // 车灯
-  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.22, 4), toon('#2a2933')); ant.position.set(-0.15, 0.27, 0.08); body.add(ant);
-  const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 4), toon('#ffd23f')); antTip.position.set(-0.15, 0.38, 0.08); body.add(antTip);
-  const wheels = [];
-  for (const [x, z] of [[0.13, 0.13], [0.13, -0.13], [-0.13, 0.13], [-0.13, -0.13]]) {
-    const w = new THREE.Group(); w.position.set(x, 0.055, z); car.g.add(w);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 12).rotateX(Math.PI / 2), toon('#2a2933')); tire.castShadow = true; w.add(tire);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.052, 6).rotateX(Math.PI / 2), toon(PAL.chrome)); w.add(hub);
-    wheels.push(w);
-  }
-  click(car, 'car', '遥控小汽车 · 点一下让它跑');
+  // ---------------- 遥控车：车身直接用 cartoongta 的沙滩车（缩成 1:7 左右的玩具大小），玩家可以自己开
+  const S = 0.135, WR = BUGGY.wheelRadius * S, WB = (BUGGY.wheelFrontZ - BUGGY.wheelRearZ) * S;
+  const bug = buildBuggy('#e04e5b');
+  const car = new FB().at(-0.85, 0, 1.05, 0); car.g.add(bug.root); bug.root.scale.setScalar(S);
+  bug.root.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  click(car, 'car', '遥控车 · 点一下自己开');
   add(car);
   // 遥控器丢在床边地上
   const rc = new FB().at(-1.4, 0, 1.45, -0.5);
   rc.rb(0.2, 0.05, 0.14, 0.02, '#3d4f7a', 0, 0, 0); rc.cyl(0.025, 0.02, '#e04e5b', -0.05, 0.05, 0, 8); rc.cyl(0.025, 0.02, '#ffd23f', 0.05, 0.05, 0, 8);
   rc.cyl(0.004, 0.16, '#2a2933', 0.08, 0.05, -0.05, 4).rotation.x = -0.4;
-  click(rc, 'car', '遥控器 · 点一下让小汽车跑'); add(rc);
+  click(rc, 'car', '遥控器 · 拿起来开车'); add(rc);
 
-  const C = { pos: new THREE.Vector3(-0.85, 0, 1.05), h: 0.6, v: 0, vy: 0, y: 0, run: 0, spin: 0, roll: 0 };
-  const R0 = 0.19;
+  // 街机手感：油门 / 倒车 / 转向 / 手刹漂移，撞家具会弹开、跳一下
+  const C = { x: -0.85, z: 1.05, h: 0.6, vx: 0, vz: 0, y: 0, vy: 0, steer: 0, spin: 0, fwd: 0, yawR: 0, acc: 0 };
+  const R0 = 0.17;
   const blocked = (x, z) => {
     if (x < -3.6 + R0 || x > 3.6 - R0 || z < -2.8 + R0 || z > 2.8 - R0) return true;
     for (const [x0, x1, z0, z1] of OBSTACLES) if (x > x0 - R0 && x < x1 + R0 && z > z0 - R0 && z < z1 + R0) return true;
     return false;
   };
+  const IN = { thr: 0, steer: 0, hb: false };
+  let auto = 0;
   R.toys.car = {
-    go() { C.run = 7 + Math.random() * 3; if (C.v < 0.5) C.v = 0.6; C.h += (Math.random() - 0.5) * 1.2; },
+    driving: false, input: IN,
+    get pos() { return new THREE.Vector3(C.x, C.y, C.z); }, get heading() { return C.h; }, get speed() { return C.fwd; },
+    start() { this.driving = true; auto = 0; }, stop() { this.driving = false; IN.thr = IN.steer = 0; IN.hb = false; },
+    go() { auto = 6; },   // 没人开的时候自己乱开一会儿
     update(t, dt, bonk) {
-      if (C.run > 0) { C.run -= dt; C.v = Math.min(2.3, C.v + dt * 3); C.h += Math.sin(t * 1.7) * dt * 1.4 + (Math.random() - 0.5) * dt * 1.5; }
-      else C.v = Math.max(0, C.v - dt * 2.5);
-      if (C.v > 0.01) {
-        const nx = C.pos.x + Math.sin(C.h) * C.v * dt, nz = C.pos.z + Math.cos(C.h) * C.v * dt;
-        if (blocked(nx, nz)) {
-          // 撞上了：看是哪个方向挡住，反弹 + 随机拐一下 + 跳一下
-          const bx = blocked(nx, C.pos.z), bz = blocked(C.pos.x, nz);
-          let dx = Math.sin(C.h), dz = Math.cos(C.h);
-          if (bx || !bz) dx = -dx; if (bz || !bx) dz = -dz;
-          C.h = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.9; C.vy = 1.1 + C.v * 0.3; C.spin = (Math.random() - 0.5) * 6; C.v *= 0.7;
-          if (bonk) bonk();
-        } else { C.pos.x = nx; C.pos.z = nz; }
+      let thr = IN.thr, st = IN.steer, hb = IN.hb;
+      if (!this.driving && auto > 0) { auto -= dt; thr = 0.8; st = Math.sin(t * 1.3) * 0.8; }
+      const fx = Math.sin(C.h), fz = Math.cos(C.h);
+      let fwd = C.vx * fx + C.vz * fz; let lx = C.vx - fx * fwd, lz = C.vz - fz * fwd;
+      const air = C.y > 0.01, f0 = fwd;
+      if (!air) {
+        if (thr > 0) fwd = fwd < -0.05 ? fwd + 6 * dt : Math.min(2.6, fwd + thr * 3.2 * dt);
+        else if (thr < 0) fwd = fwd > 0.05 ? fwd - 6 * dt : Math.max(-1.1, fwd + thr * 2.2 * dt);
+        else fwd *= Math.exp(-1.4 * dt);
+        if (hb) fwd *= Math.exp(-1.6 * dt);
       }
-      C.vy -= 9 * dt; C.y = Math.max(0, C.y + C.vy * dt); if (C.y === 0) C.vy = 0;
-      C.h += C.spin * dt; C.spin *= Math.pow(0.05, dt);
-      car.g.position.set(C.pos.x, C.y, C.pos.z); car.g.rotation.y = C.h - Math.PI / 2;
-      body.rotation.x = Math.sin(t * 30) * 0.02 * Math.min(1, C.v); body.rotation.z = C.y > 0 ? -0.25 : -C.v * 0.03;
-      wheels.forEach(w => w.rotation.z -= C.v * dt / 0.055);
-      ant.rotation.z = -C.v * 0.25 + Math.sin(t * 18) * 0.05 * C.v; antTip.position.x = -0.15 - Math.sin(ant.rotation.z) * 0.11; antTip.position.y = 0.27 + Math.cos(ant.rotation.z) * 0.11;
+      C.acc += ((fwd - f0) / Math.max(dt, 1e-3) - C.acc) * 0.2;
+      C.steer += (st * BUGGY.maxSteer - C.steer) * Math.min(1, dt * 9);
+      let yaw = air ? 0 : fwd * Math.tan(C.steer) / WB; yaw = Math.max(-3.6, Math.min(3.6, yaw)) * (hb ? 1.5 : 1);
+      C.h += (yaw + C.spin) * dt; C.spin *= Math.pow(0.04, dt); C.yawR = yaw;
+      const g = Math.exp(-(air ? 0.3 : hb ? 1.8 : 13) * dt); lx *= g; lz *= g;
+      const nfx = Math.sin(C.h), nfz = Math.cos(C.h);
+      C.vx = nfx * fwd + lx; C.vz = nfz * fwd + lz;
+      const nx = C.x + C.vx * dt, nz = C.z + C.vz * dt;
+      if (blocked(nx, nz)) {
+        const bx = blocked(nx, C.z), bz = blocked(C.x, nz), sp = Math.hypot(C.vx, C.vz);
+        if (bx || !bz) C.vx = -C.vx * 0.45; if (bz || !bx) C.vz = -C.vz * 0.45;
+        if (sp > 0.5) { C.vy = 0.5 + sp * 0.35; C.spin = (Math.random() - 0.5) * 5 * Math.min(1, sp / 2); if (bonk) bonk(); }
+      } else { C.x = nx; C.z = nz; }
+      C.vy -= 9 * dt; C.y = Math.max(0, C.y + C.vy * dt); if (C.y === 0) C.vy = Math.max(0, C.vy);
+      C.fwd = C.vx * nfx + C.vz * nfz;
+      car.g.position.set(C.x, C.y + WR, C.z); car.g.rotation.y = C.h;
+      bug.body.rotation.z = Math.max(-0.12, Math.min(0.12, -C.yawR * C.fwd * 0.03)) + (air ? 0.15 : 0);
+      bug.body.rotation.x = Math.max(-0.08, Math.min(0.08, -C.acc * 0.012));
+      for (const w of bug.wheels) { w.spin.rotation.x += C.fwd * dt / WR; if (w.front) w.g.rotation.y = C.steer; }
+      bug.tail.emissiveIntensity = (thr < 0 && C.fwd > 0.05) || hb ? 1.2 : 0;
+      bug.reverse.emissiveIntensity = C.fwd < -0.05 ? 0.9 : 0;
+      for (const gl of bug.glows) { gl.mat.emissive.copy(gl.color); gl.mat.emissiveIntensity = this.driving ? gl.strength * 0.7 : 0; }
     }
   };
 
