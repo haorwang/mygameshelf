@@ -117,7 +117,12 @@ export class Boy {
       const e = new THREE.Group(); e.position.set(sx * 0.13, -0.05, hd / 2 + 0.002); H.add(e);
       add(e, M(ball(0.04, 0.85, 1.1, 0.35, 12), C.eye), false); add(e, M(ball(0.012, 1, 1, 0.4, 6), '#ffffff', -sx * 0.012, 0.016, 0.01), false);
       this.eyes.push(e);
-      add(H, M(ball(0.045, 1.3, 0.7, 0.25, 8), C.blush, sx * 0.2, -0.13, hd / 2 - 0.005), false);
+      // 腮红（用户 12-15：原来浮在圆角外面）：算出圆角方头在这一点的真实表面和法线，扁椭球一半埋进脸里，像贴上去的
+      { const r = 0.2, bx = sx * 0.17, by = -0.12, ax = hw / 2 - r, ay = hh / 2 - r, az = hd / 2 - r;
+        const c = new THREE.Vector3(Math.max(-ax, Math.min(ax, bx)), Math.max(-ay, Math.min(ay, by)), az);
+        const n = new THREE.Vector3(bx - c.x, by - c.y, Math.sqrt(Math.max(0, r * r - (bx - c.x) ** 2 - (by - c.y) ** 2))).normalize();
+        const b = add(H, M(ball(0.042, 1.3, 0.75, 0.5, 12), C.blush), false); b.position.copy(c).addScaledVector(n, r - 0.012);
+        b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); }
     }
     this.mouth = new THREE.Group(); this.mouth.position.set(0, -0.13, hd / 2 + 0.002); H.add(this.mouth);
     const smile = add(this.mouth, M(new THREE.TorusGeometry(0.03, 0.007, 4, 10, Math.PI * 0.8), C.mouth), false); smile.rotation.z = Math.PI + Math.PI * 0.1; smile.position.y = 0.02;
