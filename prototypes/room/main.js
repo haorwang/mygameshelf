@@ -439,9 +439,8 @@ let noteT = 0, nodK = 0;
 function musicFx(t, dt) {
   const on = MUSIC && MUSIC.playing, b = on ? MUSIC.beat() : 0;
   R.amp.cone.scale.set(1 + b * 0.08, 1 + b * 0.08, 1 + b * 1.5); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
-  if (knobT > 0) { knobT -= dt; R.amp.knobs.forEach((k, i) => { k.rotation.y += dt * (i === 3 ? 9 : 2); }); }
   nodK += ((on ? 1 : 0) - nodK) * Math.min(1, dt * 3);
-  if (nodK > 0.01) { const b = MUSIC.beats(); boy.headTilt.rotation.z += Math.sin(b * Math.PI) * 0.03 * (0.75 + 0.25 * Math.sin(t * 0.37)) * nodK; }   // 跟着音乐很轻地左右晃（两拍一个来回，幅度带一点随机感，像人不像机器）
+  if (nodK > 0.01) { const sw = Math.sin(t * 1.7) * 0.7 + Math.sin(t * 0.9 + 1.3) * 0.3; boy.headTilt.rotation.z += sw * 0.028 * nodK; boy.head.rotation.y += Math.sin(t * 0.8 + 0.5) * 0.02 * nodK; }   // 听歌时慢慢地、松松地左右晃（大约 3~4 秒一个来回，不卡拍子，两种快慢叠在一起，像人不像机器）
   const base = new THREE.Vector3(); R.amp.g.getWorldPosition(base);
   noteT -= dt; if (on && noteT <= 0) { noteT = 0.55; const n = notes.find(n => n.t > 2.2); if (n) { n.t = 0; n.x = (Math.random() - 0.5) * 0.4; n.z = (Math.random() - 0.5) * 0.3; } }
   for (const n of notes) { n.t += dt; n.s.visible = n.t < 2.2; if (!n.s.visible) continue; n.s.position.set(base.x - 0.25 + n.z, 0.75 + n.t * 0.45, base.z + n.x + Math.sin(n.t * 3 + n.x * 10) * 0.08); n.s.material.opacity = Math.min(1, n.t * 4) * Math.min(1, (2.2 - n.t) * 1.5); }

@@ -396,24 +396,14 @@ export function buildRoom(scene, camHint) {
   // ---------------- 右墙：音箱 + 电吉他、海报、软木板 + 小冰箱、滑板架、挂钟、挂钩
   const amp = new FB().at(X1 - 0.3, 0, -1.25, -Math.PI / 2);
   amp.rb(0.8, 0.65, 0.45, 0.04, PAL.black, 0, 0, 0); amp.b(0.66, 0.45, 0.02, '#4a4855', 0, 0.06, 0.23, false); amp.b(0.66, 0.06, 0.02, PAL.chrome, 0, 0.55, 0.23, false);
-  // 顶上一排旋钮 = 切歌键（最右边那颗大一点、带个红点）
-  const knobs = new THREE.Group(); amp.g.add(knobs); const knobList = [];
-  for (let i = 0; i < 4; i++) {
-    const kg = new THREE.Group(); kg.position.set(-0.24 + i * 0.1, 0.58, 0.245); kg.rotation.x = Math.PI / 2; knobs.add(kg);
-    const r = i === 3 ? 0.036 : 0.028;
-    kg.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 0.03, 14), toon(PAL.chrome)));
-    const dot = new THREE.Mesh(box(0.008, 0.008, r * 0.9), toon(i === 3 ? PAL.red : '#2a2833')); dot.position.set(0, 0.016, r * 0.45); kg.add(dot);
-    knobList.push(kg);
-  }
-  const knobHit = new THREE.Mesh(box(0.46, 0.09, 0.09), new THREE.MeshBasicMaterial({ visible: false })); knobHit.position.set(-0.09, 0.58, 0.25); knobs.add(knobHit);
-  hit(knobs, 'amp:next', '音箱旋钮 · 拧一下切下一首');
+  for (let i = 0; i < 4; i++) amp.cyl(0.025, 0.02, PAL.chrome, -0.24 + i * 0.1, 0.58, 0.24, 8).rotation.x = Math.PI / 2;
   // 喇叭：放歌的时候跟着底鼓一鼓一鼓；右上角一颗小灯
   const cone = new THREE.Group(); cone.position.set(0, 0.28, 0.24); amp.g.add(cone);
   const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.02, 20), toon('#34323d')); c1.rotation.x = Math.PI / 2; cone.add(c1);
   const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.03, 14), toon('#55525f')); c2.rotation.x = Math.PI / 2; c2.position.z = 0.01; cone.add(c2);
   const ledM = toon('#3a5a40', { unique: true }); ledM.emissive = new THREE.Color('#7dff8a'); ledM.emissiveIntensity = 0;
   const led = new THREE.Mesh(box(0.035, 0.035, 0.02), ledM); led.position.set(0.3, 0.58, 0.235); amp.g.add(led);
-  R.amp = { g: amp.g, cone, led: ledM, knobs: knobList };
+  R.amp = { g: amp.g, cone, led: ledM };
   click(amp, 'amp', '音箱 · 点一下放歌');
   add(amp);
   const gt = new FB().at(X1 - 0.25, 0, -0.45, -Math.PI / 2);
