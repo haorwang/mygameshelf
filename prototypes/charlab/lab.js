@@ -3,7 +3,7 @@
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
 import { FisheyePixel } from './pipeline.js';
 import { toon, box } from './kit.js';
-import { Boy, BODIES, CAPS } from './boyc.js';
+import { Boy, BODIES, CAPS, HAIRS } from './boyc.js';
 import { Cat } from './cats.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,20 +19,20 @@ const base = new THREE.Mesh(box(16, 0.16, 0.06), toon('#f4efe4')); base.position
 
 // ---------------- 男孩：同一个方头 + 参考图那套衣服，四种身材站一排；帽子用上面的按钮一起换
 const XS = [-2.55, -0.85, 0.85, 2.55], XC = [0], ZC = 1.7;
-let capNow = 'back';
+let capNow = 'dome', hairNow = 'bowl';
 const kids = Object.entries(BODIES).map(([id, b], i) => ({ id: String(i + 1), key: id, name: b.name, sub: '', rec: id === 'box' }));
-function buildKids(cap) {
-  capNow = cap;
+function buildKids(cap = capNow, hair = hairNow) {
+  capNow = cap; hairNow = hair;
   kids.forEach((k, i) => {
     if (k.boy) scene.remove(k.boy.root);
-    const b = new Boy({ body: k.key, cap }); b.standing = true; b.wave = 0; b.look = 0; k.boy = b;
+    const b = new Boy({ body: k.key, cap, hair }); b.standing = true; b.wave = 0; b.look = 0; k.boy = b;
     const bd = BODIES[k.key], tall = bd.hipY + bd.th + 0.54 + 0.12;
     k.sub = `约 ${(tall / 0.54).toFixed(1)} 头身 · ${CAPS[cap]}`; if (k.el) k.el.querySelector('small').textContent = k.sub;
     b.root.position.set(XS[i], 0, -0.3); b.root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.userData.pick = { kind: 'kid', i }; } });
     scene.add(b.root);
   });
 }
-buildKids('back');
+buildKids('dome', 'bowl');
 // ---------------- 猫：选定的那只（3 号大头幼猫的身形 + 2 号三花毛色）
 const cats = [
   { id: '猫', name: '大头三花', sub: '3 号的身形 + 2 号的毛色 · 已放进房间', c: new Cat({ eyes: 'dot', head: 1.3, body: 0.85, leg: 0.8, earS: 1.15, base: '#fbf3e6', stripe: null, belly: '#ffffff', patches: [['#f2a541', 0, 3, 12, 15], ['#2a2933', 21, 20, 11, 12], ['#f2a541', 22, 35, 10, 9]], headPatches: [['#f2a541', -0.01, 0.07, 0.06, 0.07], ['#2a2933', -0.01, 0.075, -0.06, 0.065]], earColors: ['#2a2933', '#f2a541'], tailColors: ['#fbf3e6', '#f2a541', '#fbf3e6', '#2a2933', '#2a2933', '#f2a541', '#f2a541'] }), rec: true }
@@ -80,6 +80,7 @@ function placeLabels() {
 let yaw = 0, yawT = 0;
 document.querySelectorAll('[data-yaw]').forEach(b => b.onclick = () => { yawT = +b.dataset.yaw; document.querySelectorAll('[data-yaw]').forEach(x => x.classList.toggle('on', x === b)); });
 document.querySelectorAll('[data-shot]').forEach(b => b.onclick = () => { shot = b.dataset.shot; document.querySelectorAll('[data-shot]').forEach(x => x.classList.toggle('on', x === b)); });
+document.querySelectorAll('[data-hair]').forEach(b => b.onclick = () => { buildKids(capNow, b.dataset.hair); document.querySelectorAll('[data-hair]').forEach(x => x.classList.toggle('on', x === b)); });
 document.querySelectorAll('[data-cap]').forEach(b => b.onclick = () => { buildKids(b.dataset.cap); document.querySelectorAll('[data-cap]').forEach(x => x.classList.toggle('on', x === b)); });
 $('sit').onclick = () => cats.forEach(k => k.c.go([['sit', 1e9]]));
 let AC = null;

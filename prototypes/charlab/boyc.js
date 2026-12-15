@@ -20,11 +20,12 @@ export const BODIES = {
   mini: { name: '超短 Q 身', hipY: 0.27, tw: 0.46, th: 0.33, td: 0.34, tr: 0.12, arm: 0.8 },
   slim: { name: '细长身', hipY: 0.52, tw: 0.42, th: 0.5, td: 0.3, tr: 0.07, arm: 1.25 }
 };
-export const CAPS = { back: '方顶反戴棒球帽', bucket: '渔夫帽', beanie: '毛线帽 + 绒球', side: '侧戴棒球帽' };
+export const CAPS = { dome: '圆顶鸭舌帽（反戴）', back: '方顶棒球帽（反戴）', snap: '平檐嘻哈帽（反戴）', dad: '软顶老爹帽（反戴）', trucker: '网眼卡车帽（反戴）', side: '侧戴棒球帽', bucket: '渔夫帽', beanie: '毛线帽 + 绒球' };
+export const HAIRS = { bowl: '后脑勺蓬起来一块（像截图）', nape: '短发一直到脖子' };
 
 export class Boy {
   constructor(opt = {}) {
-    this.opt = Object.assign({ body: 'box', cap: 'back' }, opt);
+    this.opt = Object.assign({ body: 'box', cap: 'dome', hair: 'bowl' }, opt);
     this.root = new THREE.Group();
     this.hips = new THREE.Group(); this.upper = new THREE.Group(); this.head = new THREE.Group();
     this.armL = new THREE.Group(); this.armR = new THREE.Group(); this.legL = new THREE.Group(); this.legR = new THREE.Group();
@@ -97,7 +98,10 @@ export class Boy {
     const skinH = toon(C.skin, { emissive: C.skin, ei: 0.28 });   // 脸稍微自发光一点，方头下半圈的倒角不会显得发灰
     add(H, M(RB(hw, hh, hd, 0.2), skinH));
     add(H, M(RB(hw + 0.02, hh * 0.6, hd + 0.02, 0.2), C.hair, 0, hh * 0.22, -0.02));
-    add(H, M(RB(hw + 0.02, hh * 0.62, 0.14, 0.06), C.hair, 0, 0.0, -hd / 2 + 0.06));               // 后脑勺的短发，一直到脖子上面
+    if (this.opt.hair === 'nape') add(H, M(RB(hw + 0.02, hh * 0.62, 0.14, 0.06), C.hair, 0, 0.0, -hd / 2 + 0.06));   // 后脑勺的短发，一直到脖子上面
+    else {   // 后脑勺蓬起来的一大块头发，从帽子底下鼓出来，下沿是一道圆弧发际线，下面露出脖子那截皮肤
+      add(H, M(ball(1, 1, 1, 1, 20), C.hair, 0, 0.05, -0.19)).scale.set(0.325, 0.22, 0.15);
+    }
     for (const sx of [-1, 1]) add(H, M(RB(0.06, 0.12, 0.1, 0.03), skinH, sx * (hw / 2 + 0.01), -0.04, 0));
     this.ahoge = new THREE.Group(); H.add(this.ahoge);
     this.buildCap(H, { add, M, RB, ball, cyl });
@@ -118,7 +122,7 @@ export class Boy {
     this.pad = gamepad('#ddd6c8'); this.pad.scale.setScalar(0.9); this.upper.add(this.pad);
     this.pad.position.set(0, top - 0.08 + this.handY * 0.54, fz + 0.13 + 0.05 * al); this.pad.rotation.x = 0.5;
   }
-  // 四种黄帽子。头顶在 y=0.27，头宽 0.6、深 0.54（头发盒子顶在 0.281）
+  // 黄帽子（见 CAPS）。头顶在 y=0.27，头宽 0.6、深 0.54（头发盒子顶在 0.281）
   buildCap(H, { add, M, RB, ball, cyl }) {
     const cap = this.opt.cap, star = (r) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, rr = i % 2 ? r * 0.45 : r; i ? s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } return new THREE.ShapeGeometry(s); };
     const tuft = (x, y, z) => {   // 帽子开口里翘出来的一撮呆毛
@@ -142,6 +146,40 @@ export class Boy {
         const st = add(g, M(star(0.07), C.capRed, 0.0, 0.32, 0.31), false);                  // 帽子正面（现在朝侧前方）的红星
         tuft(-0.18, 0.29, 0.2);
       }
+    } else if (cap === 'dome' || cap === 'dad' || cap === 'trucker') {
+      // 反戴的圆顶帽：鸭舌帽（六片圆顶 + 半圆帽舌）/ 老爹帽（顶更低更软、帽舌往下弯）/ 卡车帽（前片泡棉 + 后半网眼）
+      const low = cap === 'dad', hgt = low ? 0.15 : 0.21, y0 = 0.19;
+      const dome = new THREE.SphereGeometry(1, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2); dome.scale(0.355, hgt, 0.335);
+      if (cap === 'trucker') {
+        const mesh = canvasTex(4, 4, g => { g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, 4, 4); g.fillStyle = '#d9d2c2'; g.fillRect(1, 1, 1, 1); g.fillRect(3, 3, 1, 1); }, true); mesh.repeat.set(6, 6);
+        add(H, M(dome, toon('#ffffff', { map: mesh, unique: true }), 0, y0, 0));                                  // 网眼
+        const front = new THREE.SphereGeometry(1, 20, 10, Math.PI * 1.12, Math.PI * 0.76, 0, Math.PI / 2); front.scale(0.36, hgt + 0.01, 0.34);
+        const fm = add(H, M(front, toon(C.cap).clone(), 0, y0, 0)); fm.material.side = THREE.DoubleSide;           // 泡棉前片（反戴所以朝后）
+        add(H, M(new THREE.TorusGeometry(0.035, 0.012, 6, 12).rotateX(Math.PI / 2), C.capRed, 0, y0 + hgt - 0.005, 0), false);
+      } else {
+        add(H, M(dome, C.cap, 0, y0, 0));
+        for (let i = 0; i < 3; i++) { const sm = add(H, M(new THREE.TorusGeometry(1, 0.012, 3, 24, Math.PI), C.capDark, 0, y0, 0), false); sm.scale.set(0.357, hgt + 0.003, 0.337); sm.rotation.y = i * Math.PI / 3; }   // 六片缝线
+        add(H, M(cyl(0.03, 0.034, 0.02, 8), low ? C.capDark : C.capRed, 0, y0 + hgt, 0), false);
+      }
+      add(H, M(new THREE.TorusGeometry(1, 0.035, 5, 30).rotateX(Math.PI / 2).scale(0.355, 1, 0.335), C.capDark, 0, y0 + 0.01, 0), false);   // 帽圈
+      // 帽舌：半圆盘，朝后（-z），鸭舌帽微微翘、老爹帽往下弯
+      const bg = new THREE.CylinderGeometry(0.22, 0.22, 0.03, 18, 1, false, Math.PI / 2, Math.PI); bg.scale(1, 1, low ? 1.05 : 1.2);
+      const brim = add(H, M(bg, cap === 'trucker' ? C.cap : C.capDark, 0, y0 + 0.005, -0.3)); brim.rotation.x = low ? -0.12 : 0.12;
+      if (cap === 'trucker') add(H, M(RB(0.3, 0.018, 0.018, 0.008), C.capRed, 0, y0 + 0.04, -0.33), false);    // 帽舌上方的装饰绳
+      if (low) { const st = add(H, M(star(0.05), C.capRed, 0, y0 + 0.09, -0.335), false); st.rotation.y = Math.PI; }   // 后面（原来的正面）绣一颗小红星
+      // 前面露出的调节扣开口，呆毛从里面翘出来
+      add(H, M(RB(0.16, 0.06, 0.012, 0.006), cap === 'trucker' ? '#2a2933' : C.capDark, 0, y0 + 0.04, 0.33), false);
+      tuft(0.02, y0 + 0.05, 0.3);
+    } else if (cap === 'snap') {
+      // 平檐嘻哈帽：高高的硬挺帽身，笔直的平帽檐（上面贴一枚金色圆标），反戴
+      add(H, M(RB(0.645, 0.27, 0.59, 0.11), C.cap, 0, 0.3, -0.005));
+      add(H, M(RB(0.655, 0.04, 0.6, 0.03), C.capDark, 0, 0.185, -0.005), false);
+      add(H, M(cyl(0.03, 0.035, 0.02, 8), C.capRed, 0, 0.44, 0), false);
+      add(H, M(RB(0.48, 0.03, 0.3, 0.012), C.capDark, 0, 0.19, -0.44));
+      add(H, M(cyl(0.035, 0.035, 0.008, 12), C.button, 0.12, 0.208, -0.48), false);
+      add(H, M(RB(0.18, 0.08, 0.012, 0.006), '#2a2933', 0, 0.23, 0.299), false);
+      for (const x of [-0.05, 0, 0.05]) add(H, M(cyl(0.01, 0.01, 0.01, 6).rotateX(Math.PI / 2), C.shoeW, x, 0.205, 0.307), false);   // 后扣的一排小按扣
+      tuft(0.02, 0.27, 0.27);
     } else if (cap === 'bucket') {
       // 渔夫帽：微微收口的帽身 + 一圈红色帽带 + 往下耷拉的一圈软帽檐
       add(H, M(RB(0.62, 0.2, 0.56, 0.12), C.cap, 0, 0.33, -0.01));

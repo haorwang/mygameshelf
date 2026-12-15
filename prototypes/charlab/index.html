@@ -12,8 +12,10 @@ h1{margin:0;font:900 18px "Noto Sans SC";text-shadow:0 2px 0 #000}
 #top p{margin:2px 0 0;color:#e6e0f4;text-shadow:0 1px 0 #000;font-size:12.5px}
 #bar{position:fixed;right:14px;top:12px;z-index:5;display:flex;gap:6px;background:#1d1a2fdd;padding:5px;border-radius:12px}
 #bar2{position:fixed;right:14px;top:56px;z-index:5;display:flex;gap:6px;align-items:center;background:#1d1a2fdd;padding:5px 5px 5px 12px;border-radius:12px;color:#ffd23f;font:800 12.5px "Noto Sans SC"}
-#bar button,#bar2 button{border:0;border-radius:8px;padding:6px 11px;font:700 12.5px "Noto Sans SC";background:transparent;color:#cfc8e2;cursor:pointer}
-#bar button.on,#bar button:hover,#bar2 button.on,#bar2 button:hover{background:#ffd23f;color:#1d1a2f}
+#bar3{position:fixed;right:14px;top:100px;z-index:5;display:flex;gap:6px;align-items:center;background:#1d1a2fdd;padding:5px 5px 5px 12px;border-radius:12px;color:#ffd23f;font:800 12.5px "Noto Sans SC"}
+#bar2 b{margin-left:6px}
+#bar button,#bar2 button,#bar3 button{border:0;border-radius:8px;padding:6px 11px;font:700 12.5px "Noto Sans SC";background:transparent;color:#cfc8e2;cursor:pointer}
+#bar button.on,#bar button:hover,#bar2 button.on,#bar2 button:hover,#bar3 button.on,#bar3 button:hover{background:#ffd23f;color:#1d1a2f}
 #labs{position:fixed;inset:0;pointer-events:none;z-index:4}
 .lab{position:absolute;left:0;top:0;width:200px;text-align:center;background:#1d1a2fd9;border-radius:9px;padding:5px 8px 6px;box-shadow:0 3px 0 #0006}
 .lab b{display:inline-block;background:#ffd23f;color:#1d1a2f;border-radius:5px;padding:0 6px;font:900 12px "Noto Sans SC";margin-right:6px}
@@ -23,9 +25,10 @@ h1{margin:0;font:900 18px "Noto Sans SC";text-shadow:0 2px 0 #000}
 @media (max-width:800px){.lab{width:150px;padding:3px 5px}.lab small{display:none}#top p{display:none}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="top"><h1>男孩和小猫 · 形象草稿</h1><p>第二轮：方头不变，衣服换成参考图那套（条纹 T 恤 + 背带牛仔裤 + 红色高帮帆布鞋）。一排是四种身材，右上角第二行换帽子，16 种搭配随便比。点男孩挥手，点小猫逗它。</p></div>
+<div id="top"><h1>男孩和小猫 · 形象草稿</h1><p>第二轮：方头不变，衣服换成参考图那套（条纹 T 恤 + 背带牛仔裤 + 红色高帮帆布鞋）。一排是四种身材，右上角换帽子（反戴的有五种）和后脑勺发型，随便搭配比较。点男孩挥手，点小猫逗它。</p></div>
 <div id="bar"><button data-shot="all" class="on">全部</button><button data-shot="kids">男孩特写</button><button data-shot="cats">小猫特写</button><span style="width:1px;background:#3b3552;margin:2px 4px"></span><button data-yaw="0" class="on">正面</button><button data-yaw="0.75">侧前方</button><button data-yaw="1.5708">侧面</button><button data-yaw="3.1416">背面</button><button id="sit">猫坐好</button></div>
-<div id="bar2"><b>帽子</b><button data-cap="back" class="on">方顶反戴</button><button data-cap="bucket">渔夫帽</button><button data-cap="beanie">毛线帽</button><button data-cap="side">侧戴</button></div>
+<div id="bar2"><b>反戴</b><button data-cap="dome" class="on">圆顶鸭舌</button><button data-cap="back">方顶</button><button data-cap="snap">平檐嘻哈</button><button data-cap="dad">软顶老爹</button><button data-cap="trucker">网眼卡车</button><b>其他</b><button data-cap="side">侧戴</button><button data-cap="bucket">渔夫帽</button><button data-cap="beanie">毛线帽</button></div>
+<div id="bar3"><b>后脑勺</b><button data-hair="bowl" class="on">蓬起来一块</button><button data-hair="nape">短发到脖子</button></div>
 <div id="labs"></div>
 <script type="module" src="lab.js"></script>
 </body></html>
