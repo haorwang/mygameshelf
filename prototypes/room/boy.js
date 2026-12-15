@@ -35,6 +35,12 @@ export class Boy {
     this.scaleRec = 1.0;                                   // 摆进房间时的缩放
     this.sitOff = 0.34 - BODIES[this.opt.body].hipY;       // 坐姿时胯骨挪到懒人沙发的坐垫高度
     this.build();
+    // 肤色可以在运行时换：找出用了皮肤色的材质（脸带自发光的那份也在内）
+    const sk = new THREE.Color(C.skin).getHex(); this.skinMats = new Set();
+    this.root.traverse(o => { const m = o.material; if (m && m.color && m.color.getHex() === sk) this.skinMats.add(m); });
+  }
+  setSkin(hex) {
+    for (const m of this.skinMats) { m.color.set(hex); if (m.emissive && m.emissiveIntensity > 0) m.emissive.set(hex); }
   }
   build() {
     const add = (p, m, cast = true) => { m.castShadow = cast; m.receiveShadow = true; p.add(m); return m; };

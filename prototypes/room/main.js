@@ -98,6 +98,17 @@ const grade = new THREE.Vector3(1, 1, 1);
 
 // ---------------- 男孩
 const boy = new Boy(); boy.root.scale.setScalar(boy.scaleRec ?? 0.85);
+// 肤色试色（用户 12-15：再深一点，给几档在夜里比）：夜晚灯光条下面一排色块，选了记在本机
+const SKINS = ['#f4c29a', '#e8b085', '#dca072', '#cc8c5e', '#b8784c'];
+let skinV = Math.min(SKINS.length - 1, +(localStorage.getItem('room.skin.v1') ?? 0) || 0);
+{
+  const row = document.createElement('div'); row.className = 'skins';
+  row.innerHTML = '<span>肤色</span>' + SKINS.map((c, i) => `<i title="肤色 ${i + 1}" style="background:${c}">${i + 1}</i>`).join('');
+  nightBar.appendChild(row);
+  const st = document.createElement('style'); st.textContent = '#nights .skins{display:flex;align-items:center;gap:5px;padding:6px 6px 2px;border-top:1px solid rgba(255,255,255,.12);margin-top:3px}#nights .skins span{color:rgba(255,255,255,.6);margin-right:2px}#nights .skins i{all:unset;cursor:pointer;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 10px sans-serif;color:rgba(40,20,10,.55);box-shadow:inset 0 0 0 2px rgba(0,0,0,.15)}#nights .skins i.on{box-shadow:0 0 0 2px #ffd23f}'; document.head.appendChild(st);
+  const sw = row.querySelectorAll('i'), pick = i => { skinV = i; boy.setSkin(SKINS[i]); sw.forEach((b, j) => b.classList.toggle('on', j === i)); try { localStorage.setItem('room.skin.v1', i); } catch (e) {} };
+  sw.forEach((b, i) => b.onclick = () => pick(i)); pick(skinV);
+}
 { const [bx, bz] = LAYOUT.bean, f = Math.atan2(LAYOUT.boyFace[0] - bx, LAYOUT.boyFace[1] - bz); boy.root.position.set(bx - Math.sin(f) * 0.1, 0.5, bz - Math.cos(f) * 0.1); boy.root.rotation.y = f; }
 scene.add(boy.root);
 boy.root.traverse(o => { if (o.isMesh) o.userData.hitParent = boy.root; });
@@ -401,10 +412,20 @@ function catRec(k) {
   let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === lastMeow) i = (i + 1) % list.length; if (k === 'meow') lastMeow = i;
   const buf = catBuf[list[i]]; if (!buf) return false;
   const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = buf; src.playbackRate.value = 0.96 + Math.random() * 0.1;
-  g.gain.value = k === 'hiss' ? 0.55 : 0.7; src.connect(g).connect(AC.destination); src.start(); return true;
+  g.gain.value = k === 'hiss' ? 0.55 : 0.7; src.connect(g).connect(AC.destination); src.start();
+  catNow = { src, g, k }; src.onended = () => { if (catNow && catNow.src === src) catNow = null; }; return true;
+}
+// 用户 12-15：连点小猫时只出一声，不能像好几只猫一起叫。
+// 正在叫同一种声 → 这次点击不出声；换了状态（比如生气哈气）→ 上一声 0.06 秒淡出，再放新的
+let catNow = null;
+function catBusy(k) {
+  if (!catNow) return false;
+  if (catNow.k === k) return true;
+  const t = AC.currentTime; catNow.g.gain.setTargetAtTime(0, t, 0.02); try { catNow.src.stop(t + 0.08); } catch (e) {}
+  catNow = null; return false;
 }
 function catSound(k) {
-  if (!AC) return; loadCat(); if (catRec(k)) return;
+  if (!AC) return; loadCat(); if (catBusy(k) || (catWait && catWait.k === k)) return; if (catRec(k)) return;
   if (CAT_SND[k] && performance.now() < 60000 + (window.__catT0 ??= performance.now())) { catWait = { k, t: performance.now() }; return; }
   const now = AC.currentTime;
   if (k === 'hiss') {   // 哈气：一段滤过的白噪声
