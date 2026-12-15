@@ -9,7 +9,7 @@ import { toon, rbox, canvasTex } from './kit.js';
 import { gamepad } from './room.js';
 
 const C = {
-  skin: '#ffd4ad', blush: '#ffa596', hair: '#2a2228', cap: '#ffd23f', capDark: '#e8a92c', capRed: '#e8505b',
+  skin: '#f4c29a', blush: '#f2937f'   /* 用户 12-15：原来的 #ffd4ad 太白，调成更像真人的暖肤色 */, hair: '#2a2228', cap: '#ffd23f', capDark: '#e8a92c', capRed: '#e8505b',
   tee: '#f4efe4', stripe: '#2f3a5c', stripe2: '#9aa0ad', denim: '#5b84bd', denimD: '#45699c', denimL: '#86a9d6', button: '#e8b84a',
   sock: '#fbf6ea', shoe: '#e0444f', shoeD: '#b8323f', shoeW: '#fbf6ea', eye: '#1d1a26', mouth: '#8c3a40'
 };
@@ -95,7 +95,7 @@ export class Boy {
     const hw = 0.6, hh = 0.54, hd = 0.54;
     const hy = top + hh / 2 - 0.01; this.head.position.set(0, hy, 0); this.upper.add(this.head);
     const H = new THREE.Group(); this.head.add(H); this.headTilt = H;
-    const skinH = toon(C.skin, { emissive: C.skin, ei: 0.28 });   // 脸稍微自发光一点，方头下半圈的倒角不会显得发灰
+    const skinH = toon(C.skin, { emissive: C.skin, ei: 0.14 });   // 脸稍微自发光一点，方头下半圈的倒角不会显得发灰
     add(H, M(RB(hw, hh, hd, 0.2), skinH));
     add(H, M(RB(hw + 0.02, hh * 0.6, hd + 0.02, 0.2), C.hair, 0, hh * 0.22, -0.02));
     if (this.opt.hair === 'nape') add(H, M(RB(hw + 0.02, hh * 0.62, 0.14, 0.06), C.hair, 0, 0.0, -hd / 2 + 0.06));   // 后脑勺的短发，一直到脖子上面
