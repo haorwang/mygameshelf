@@ -96,6 +96,7 @@ export function createMusic(AC) {
     toggle() { M.playing ? M.stop() : M.start(); return M.playing; },
     // 给画面用：最近一下底鼓过去多久 → 0..1 的「咚」
     beat() { const n = AC.currentTime; let last = -9; for (const k of kicks) if (k <= n) last = k; return Math.max(0, 1 - (n - last) / 0.18); },
+    beats() { return M.playing ? AC.currentTime / (60 / BPM) : 0; },
     phase() { return M.playing ? ((AC.currentTime) / (60 / BPM)) % 1 : 0; }
   };
   return M;

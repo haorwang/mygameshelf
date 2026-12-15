@@ -386,8 +386,8 @@ function frame(now) {
     P.setFisheye(P.fo + (THREE.MathUtils.degToRad(68) - P.fo) * Math.min(1, dt * 3));
   }
   engineTick();
-  // 镜头不再「手持漂移」：像素画面里镜头一动，所有边缘都会一闪一闪地爬
-  cam.position.copy(camPos);
+  // 手持感：镜头轻微漂（用户喜欢，保留）
+  cam.position.copy(camPos).add(new THREE.Vector3(Math.sin(t * 0.5) * 0.03, Math.sin(t * 0.7) * 0.02, 0));
   cam.up.copy(camUp); cam.lookAt(camLook); cam.updateMatrixWorld();
   for (const c of carts) {
     const a = c.userData.anim; if (!a) continue;
@@ -420,7 +420,7 @@ function musicFx(t, dt) {
   const on = MUSIC && MUSIC.playing, b = on ? MUSIC.beat() : 0;
   R.amp.cone.scale.set(1 + b * 0.08, 1 + b * 0.08, 1 + b * 1.5); R.amp.led.emissiveIntensity = on ? 1.2 + b * 1.5 : 0;
   nodK += ((on ? 1 : 0) - nodK) * Math.min(1, dt * 3);
-  if (nodK > 0.01) { const ph = MUSIC.phase(); boy.head.rotation.x -= Math.abs(Math.sin(ph * Math.PI)) * 0.035 * nodK; boy.headTilt.rotation.z += Math.sin(ph * Math.PI) * 0.018 * nodK; }   // 跟着拍子往上抬头、左右轻晃（往下点会撞到手里的手柄）
+  if (nodK > 0.01) { const b = MUSIC.beats(); boy.headTilt.rotation.z += Math.sin(b * Math.PI) * 0.03 * (0.75 + 0.25 * Math.sin(t * 0.37)) * nodK; }   // 跟着音乐很轻地左右晃（两拍一个来回，幅度带一点随机感，像人不像机器）
   const base = new THREE.Vector3(); R.amp.g.getWorldPosition(base);
   noteT -= dt; if (on && noteT <= 0) { noteT = 0.55; const n = notes.find(n => n.t > 2.2); if (n) { n.t = 0; n.x = (Math.random() - 0.5) * 0.4; n.z = (Math.random() - 0.5) * 0.3; } }
   for (const n of notes) { n.t += dt; n.s.visible = n.t < 2.2; if (!n.s.visible) continue; n.s.position.set(base.x - 0.25 + n.z, 0.75 + n.t * 0.45, base.z + n.x + Math.sin(n.t * 3 + n.x * 10) * 0.08); n.s.material.opacity = Math.min(1, n.t * 4) * Math.min(1, (2.2 - n.t) * 1.5); }
