@@ -114,7 +114,11 @@
       if ((x === 7 && y === 1) || (x === 8 && y === 2) || (x === 8 && y === 4) || (x === 7 && y === 5)) return '#ffde00';
       return '#de2910';
     },
-    gb(x, y) {   // 米字旗
+    us(x, y) {   // 星条旗（用户 12-16 选的）：12 行红白条 + 左上蓝底白星点
+      if (x < 8 && y < 6) return (x % 2 === 1 && y % 2 === 1) || (x % 2 === 0 && y % 2 === 0 && x > 0 && y > 0 && x < 7 && y < 5) ? '#ffffff' : '#3c3b6e';
+      return y % 2 === 0 ? '#b22234' : '#ffffff';
+    },
+    gb(x, y) {   // 米字旗（备用）
       const cx = x + 0.5, cy = y + 0.5;
       if (x === 8 || x === 9 || y === 5 || y === 6) return '#c8102e';
       if (x === 7 || x === 10 || y === 4 || y === 7) return '#ffffff';
@@ -133,7 +137,7 @@
 
   // ---- 右上角的切换按钮（在时间段按钮左边）
   const bar = document.createElement('div'); bar.id = 'lang'; bar.className = 'ui';
-  const opts = [['zh', 'cn', '中文'], ['en', 'gb', 'English']];
+  const opts = [['zh', 'cn', '中文'], ['en', 'us', 'English']];
   for (const [l, f, name] of opts) {
     const b = document.createElement('button'); b.dataset.lang = l; b.title = name; b.setAttribute('aria-label', name);
     const c = flagCanvas(f); b.appendChild(c); const s = document.createElement('span'); s.textContent = l === 'zh' ? '中' : 'EN'; b.appendChild(s);
