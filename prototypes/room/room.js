@@ -19,7 +19,8 @@ const TVX = 1.95, TVZ = Z0 + 0.6;              // 电视柜（后墙）
 const CX = 0.75, CZ = -0.7, CR = 0.15;        // 游戏机（地上）
 export const LAYOUT = { bean: [1.75, 0.45], boyFace: [TVX, TVZ] };
 // 画架 v5：小一号，在左墙边书桌前、离床再远一点。画板上夹着一叠纸，最上面那张是 180×150 的谷歌小长方形广告（HTML 覆盖层）
-export const EASEL = { x: -2.45, z: -0.85, cy: 1.34, w: 1.08, h: 0.98, tilt: 0.1 };
+export const EASEL = { x: -2.8, z: -0.72,   // 12-16 用户：往左挪，让开床上的小猫（原 -2.45, -0.85）
+  cy: 1.34, w: 1.08, h: 0.98, tilt: 0.1 };
 
 const hit = (obj, id, label) => { obj.userData.hit = { id, label }; return obj; };
 
@@ -342,7 +343,7 @@ export function buildRoom(scene, camHint) {
     eyes: 'dot', head: 1.3, body: 0.85, leg: 0.8, earS: 1.15, base: '#fbf3e6', stripe: null, belly: '#ffffff',
     patches: [['#f2a541', 0, 3, 12, 15], ['#2a2933', 21, 20, 11, 12], ['#f2a541', 22, 35, 10, 9]],
     headPatches: [['#f2a541', -0.01, 0.07, 0.06, 0.07], ['#2a2933', -0.01, 0.075, -0.06, 0.065]],
-    earColors: ['#2a2933', '#f2a541'], tailColors: ['#fbf3e6', '#f2a541', '#fbf3e6', '#2a2933', '#2a2933', '#f2a541', '#f2a541'] }); catObj.baseYaw = -1.25; catObj.root.position.set(BEDX + 0.3, 0.78, BEDZ - 0.95); catObj.root.rotation.y = -1.25;
+    earColors: ['#2a2933', '#f2a541'], tailColors: ['#fbf3e6', '#f2a541', '#fbf3e6', '#2a2933', '#2a2933', '#f2a541', '#f2a541'] }); catObj.baseYaw = -1.25; catObj.root.position.set(BEDX + 0.62, 0.78, BEDZ - 0.95);   /* 12-16 用户：小猫往右一点（原 BEDX + 0.3） */ catObj.root.rotation.y = -1.25;
   const cat = { g: catObj.root }; click(cat, 'cat', '猫 · 在睡觉，逗逗它？');
   scene.add(catObj.root); R.cat = cat; R.catObj = catObj;
 
