@@ -19,8 +19,8 @@ const TVX = 1.95, TVZ = Z0 + 0.6;              // 电视柜（后墙）
 const CX = 0.75, CZ = -0.7, CR = 0.15;        // 游戏机（地上）
 export const LAYOUT = { bean: [1.75, 0.45], boyFace: [TVX, TVZ] };
 // 画架 v5：小一号，在左墙边书桌前、离床再远一点。画板上夹着一叠纸，最上面那张是 180×150 的谷歌小长方形广告（HTML 覆盖层）
-export const EASEL = { x: -2.8, z: -0.72,   // 12-16 用户：往左挪，让开床上的小猫（原 -2.45, -0.85）
-  cy: 1.34, w: 1.08, h: 0.98, tilt: 0.1 };
+export const EASEL = { x: -2.85, z: -0.3,   // 12-16 用户：让开床上的小猫，又不能插进书桌（书桌占 x<-2.65、z<-0.85，后腿落地在 z-0.55）→ 往前挪（原 -2.45, -0.85）
+  cy: 1.3, w: 0.96, h: 0.88, tilt: 0.1 };   // 离镜头近了，画板缩小一点，看起来和原来差不多大（原 1.08 × 0.98）
 
 const hit = (obj, id, label) => { obj.userData.hit = { id, label }; return obj; };
 
@@ -113,7 +113,7 @@ export function buildRoom(scene, camHint) {
   const nb = desk.b(0.42, 0.025, 0.3, PAL.white, -0.2, 1.06, 0.18, false); nb.rotation.y = 0.25;
   desk.b(0.08, 0.36, 0.08, PAL.white, -0.78, 1.06, -0.3); desk.b(0.1, 0.1, 0.1, PAL.red, -0.78, 1.42, -0.3); for (const sx of [-1, 1]) desk.b(0.16, 0.1, 0.03, PAL.red, -0.78 + sx * 0.06, 1.06, -0.3, false);
   add(desk);
-  const chair = new FB().at(X0 + 1.3, 0, Z0 + 0.42, -1.9);
+  const chair = new FB().at(X0 + 1.4, 0, Z0 + 0.95, 1.25);   // 12-16 用户：原来插进了窗台 → 从窗边拉出来，面朝书桌（原 X0+1.3, Z0+0.42, -1.9）
   chair.cyl(0.32, 0.05, PAL.black, 0, 0.05, 0, 5); chair.cyl(0.04, 0.5, PAL.black, 0, 0.08, 0, 6);
   chair.rb(0.7, 0.12, 0.7, 0.05, '#5d7fb8', 0, 0.55, 0); chair.rb(0.7, 0.75, 0.1, 0.05, '#5d7fb8', 0, 0.68, 0.32);
   const hoodieOnChair = chair.rb(0.72, 0.45, 0.16, 0.06, PAL.navy, 0, 0.95, 0.38); hoodieOnChair.rotation.x = 0.2;
