@@ -310,8 +310,9 @@ function drawTv(t, dt) {
     tg.fillStyle = '#1f2f6a'; tg.fillRect(0, 0, 160, 120);
     if (window.brandLogo) tg.drawImage(brandLogo(48, { res: 24 }), 56, 22, 48, 48);
     tg.fillStyle = '#fff'; tg.font = 'bold 12px sans-serif'; tg.textAlign = 'center';
-    if ((t * 2 | 0) % 2) tg.fillText('请插入卡带', 80, 92);
-    tg.font = '8px monospace'; tg.fillText('INSERT CARTRIDGE', 80, 106);
+    const en = window.LANG && LANG.is('en');
+    if ((t * 2 | 0) % 2) tg.fillText(en ? 'INSERT CARTRIDGE' : '请插入卡带', 80, 92);
+    if (!en) { tg.font = '8px monospace'; tg.fillText('INSERT CARTRIDGE', 80, 106); }
   } else {
     const i = tvState.i; drawSim(simC, GAMES[i].id, t, 1);
     tg.drawImage(simC, 0, 0, 160, 120);
@@ -471,7 +472,7 @@ document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (state
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { autoTime = b.dataset.t === 'auto'; setTime(autoTime ? localTod() : b.dataset.t); });
 $('fish').oninput = e => { const v = +e.target.value; V[view].fo = v; P.setFisheye(THREE.MathUtils.degToRad(v)); };
 $('back').onclick = back;
-if (window.BRAND) { const b = BRAND.get(); const l = brandLogo(64, { res: 24 }); l.className = 'lg'; $('brand').prepend(l); $('bn').textContent = b.full; }
+// 左上角换成新 logo（乐其乐 Le Sapiens 纯英文横版，index.html 里的 img.wm，用户 12-16）
 $('hint').textContent = hintText();
 
 // ---------------- 主循环
